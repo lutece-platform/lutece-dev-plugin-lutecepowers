@@ -88,6 +88,5 @@ user asks, one context at a time, and re-run `scan.sh` until the remaining findi
 - Migrating an artifact to auto-escaping, the `--apply` modes of the scanners and the `params` codemod:
   `lutece-update-autoescape`.
 - Java flows (controller → model → template): `lutece-secure-review` when installed.
-- Regression tests for a fix: `lutece-xss-regression-tests` when installed; the guard and render tests of
-  `rules/testing.md`.
+- Regression tests for a fix: `lutece-xss-regression-tests`; the guard and render tests of `rules/testing.md`.
 - Accessibility and rendering performance: separate work, separate commits.

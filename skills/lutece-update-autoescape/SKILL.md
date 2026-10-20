@@ -184,6 +184,6 @@ patch per defect, each on top of the previous one, each for its own ticket.
 
 - Detecting XSS by output context in a template already migrated: the `lutece-template-xss` skill when installed,
   otherwise the context table of `rules/freemarker-escaping.md`.
-- XSS regression tests beyond the guard test and one render test per marked value.
+- XSS regression tests beyond the guard test and one render test per marked value: `lutece-xss-regression-tests`.
 - Converting raw HTML to the v8 macros: `lutece-update-template-bo`, `lutece-update-template-fo`.
 - Accessibility and rendering performance: separate work, separate commits.
