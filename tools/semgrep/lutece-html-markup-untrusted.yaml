@@ -1,0 +1,56 @@
+rules:
+  - id: lutece-html-markup-untrusted
+    languages: [java]
+    severity: HIGH
+    message: >-
+      A request value reaches HtmlMarkup or MessageHtml .$OF( ): the template prints it as HTML, unescaped. Mark only HTML the application
+      renders; HTML from a user goes through HtmlMarkup.ofSanitized( ) or RichTextContentService.getMarkup( ),
+      text stays a String (rules/freemarker-escaping.md, HTML from Java).
+    metadata:
+      category: security
+      cwe: "CWE-79: Improper Neutralization of Input During Web Page Generation"
+      confidence: HIGH
+      references:
+        - https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html#framework-security
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: ($REQ).getParameter(...)
+          - pattern: ($REQ).getParameterValues(...)
+          - pattern: ($REQ).getParameterMap()
+          - pattern: ($REQ).getHeader(...)
+      - patterns:
+          - pattern-inside: |
+              $RET $METHOD(..., @$ANNOT(...) $TYPE $P, ...) { ... }
+          - pattern: $P
+          - metavariable-regex:
+              metavariable: $ANNOT
+              regex: ^(QueryParam|PathParam|FormParam|HeaderParam|CookieParam)$
+    pattern-sanitizers:
+      - pattern-either:
+          - pattern: XSSSanitizerService.sanitize(...)
+          - pattern: RichTextContentService.$M(...)
+          - pattern: StringEscapeUtils.escapeHtml4(...)
+          - pattern: Encode.forHtml(...)
+          - pattern: AppTemplateService.getTemplate(...)
+      - patterns:
+          - pattern: $NUMBER.$PARSE(...)
+          - metavariable-regex:
+              metavariable: $NUMBER
+              regex: ^(Integer|Long|Short|Double|Boolean|NumberUtils|BooleanUtils)$
+    pattern-propagators:
+      - pattern: $TO.append($FROM)
+        from: $FROM
+        to: $TO
+      - pattern: $TO.add($FROM)
+        from: $FROM
+        to: $TO
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: HtmlMarkup.$OF($ARG)
+              - pattern: MessageHtml.$OF($ARG)
+          - metavariable-regex:
+              metavariable: $OF
+              regex: ^(of|ofAll)$
+          - focus-metavariable: $ARG
