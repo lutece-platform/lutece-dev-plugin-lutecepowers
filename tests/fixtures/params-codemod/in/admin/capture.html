@@ -12,3 +12,8 @@
 	<#local inner>data-i="${i}"</#local>
 	<@span params=inner />
 </#macro>
+<#if y><#assign ac>autocomplete="off"</#assign><#else><#assign ac = "" /></#if>
+<@span params=ac />
+<#if z><#assign raw>data-r="1"</#assign></#if>
+<@span params=raw />
+<p ${raw}></p>

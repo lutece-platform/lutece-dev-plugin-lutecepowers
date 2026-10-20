@@ -22,8 +22,9 @@ cd "$T" || exit 1
 python3 "$C" --macros macros in >/dev/null
 expect "dry run writes nothing" 0 "$(diff -r in "$F/in" >/dev/null; echo $?)"
 J=$(python3 "$C" --json --macros macros in)
-for r in event-handler:6 url:1 style:7 style-dynamic:1 not-allowed:3 dynamic-name:1 directive:1 markup:1 \
-         unclosed-quote:1 concatenation:2 no-esc:1 duplicate-key:1 conditional:1; do
+for r in event-handler:7 url:1 style:7 style-dynamic:1 not-allowed:2 dynamic-name:1 directive:1 markup:1 \
+         unclosed-quote:1 concatenation:3 no-esc:1 duplicate-key:1 conditional:1 duplicate-param:1 expression:0 \
+         assigned-twice:0; do
     expect "refusal ${r%%:*}" "${r##*:}" "$(echo "$J" | reason "${r%%:*}")"
 done
 expect "history.back suggests data-lutece-action back" 1 "$(echo "$J" | grep -c 'data-lutece-action=\\"back\\"')"
@@ -31,9 +32,13 @@ for a in 'data-lutece-confirm=\\"<message>\\"' 'data-lutece-action=\\"close\\"' 
     expect "event handler suggests $a" 1 "$(echo "$J" | grep -c "$a")"
 done
 expect "a typo gets a close name" 1 "$(echo "$J" | grep -c 'did you mean aria-hidden')"
-expect "params=params and outside variables are info" 2 "$(echo "$J" | python3 -c "import json,sys; print(json.load(sys.stdin)['summary']['info'])")"
+expect "pass-through, outside variables and map expressions are info" 7 "$(echo "$J" | python3 -c "import json,sys; print(json.load(sys.stdin)['summary']['info'])")"
+expect "a duplicate title suggests tooltip" 1 "$(echo "$J" | grep -c 'use tooltip=')"
+expect "addons is removed with a warning" 1 "$(echo "$J" | grep -c 'addons: macro option misplaced')"
+expect "a time is not moved to a numeric parameter" 1 "$(echo "$J" | grep -c 'not a number for the numeric parameter min')"
+expect "--exclude leaves a file out" 3 "$(python3 "$C" --json --exclude '*/refuse.html' --macros macros in | python3 -c "import json,sys; print(len({r['file'] for r in json.load(sys.stdin)['records']}))")"
 
-expect "check-guards: core EVENT_HANDLER and JAVASCRIPT_URL" "EVENT_HANDLER=6 JAVASCRIPT_URL=1" "$(python3 "$C" --json --check-guards --macros macros in/admin/refuse.html | python3 -c "import json,sys,collections; c=collections.Counter(g['guard'] for g in json.load(sys.stdin)['guards']); print(' '.join('%s=%d' % kv for kv in sorted(c.items())))")"
+expect "check-guards: core EVENT_HANDLER and JAVASCRIPT_URL" "EVENT_HANDLER=7 JAVASCRIPT_URL=1" "$(python3 "$C" --json --check-guards --macros macros in/admin/refuse.html | python3 -c "import json,sys,collections; c=collections.Counter(g['guard'] for g in json.load(sys.stdin)['guards']); print(' '.join('%s=%d' % kv for kv in sorted(c.items())))")"
 
 H=$(find "${LUTECE_CORE_SRC:-$HOME/.lutece-references/lutece-core}" -name HtmlAttributesMethod.java -path '*src/java*' 2>/dev/null | head -1)
 if [ -n "$H" ]; then

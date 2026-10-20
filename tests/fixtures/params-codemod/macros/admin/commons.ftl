@@ -1,4 +1,4 @@
-<#macro button name='' id='' type='button' style='' class='' value='' title='' tabIndex='' disabled=false params={} deprecated...>
+<#macro button name='' id='' type='button' style='' class='' value='' title='' tooltip='' tabIndex='' disabled=false params={} deprecated...>
 <button type="${type}"><#nested></button>
 </#macro>
 <#macro aButton href='' target='' class='' title='' params={}>
@@ -7,7 +7,7 @@
 <#macro tform action='' enctype='' params={}>
 <form action="${action}"><#nested></form>
 </#macro>
-<#macro input name='' required=false params={}>
+<#macro input name='' required=false min=0 params={}>
 <input name="${name}">
 </#macro>
 <#macro div class='' params={}>
@@ -15,4 +15,7 @@
 </#macro>
 <#macro span params={}>
 <span><#nested></span>
+</#macro>
+<#macro box titleParams={} params={}>
+<div><h2<@commonAttrs params=titleParams />></h2><#nested></div>
 </#macro>

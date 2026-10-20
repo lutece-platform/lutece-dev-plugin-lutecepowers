@@ -8,7 +8,6 @@
 <@span params={"role": "button", "aria-pressed": "false"} />
 <@aButton href='jsp/admin/X.jsp' target="_blank" />
 <@button tabIndex="0" params={"data-a": "b"} />
-<@button title='t' params={"title": "u"} />
 <@button disabled=true />
 <@div class='row g-3' params={"id": "x"} />
 <@div class="a" />
@@ -23,3 +22,14 @@
 </#macro>
 <@span params=extra />
 <@span params={"aria-label": label} />
+<@span params={"data-a": "1"} />
+<@input name='t' params={"min": "00:00"} />
+<@input name='n' min=3 />
+<@box titleParams={"data-t": "1"} />
+<@span params=params + {"data-a": "1"} />
+<@span params=x?then({"hidden": true}, {}) />
+<@span params=( actionParams!{} ) + {"data-b": b} />
+<@span params={"data-a": "1"} + cond?then({"hidden": true}, {}) />
+<#assign mp = {}><#if c><#assign mp = mp + {"hidden": true}></#if>
+<@span params=mp />
+<@span params=c?then({"title": t}, {}) />

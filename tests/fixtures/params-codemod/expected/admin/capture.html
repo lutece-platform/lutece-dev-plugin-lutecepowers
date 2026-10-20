@@ -4,8 +4,13 @@
 <#assign kept>data-k="1"</#assign>
 <@span params={"data-k": "1"} />
 <div ${kept}></div>
-<#if x><#assign cond>data-c="1"</#assign></#if>
+<#if x><#assign cond = {"data-c": "1"} /></#if>
 <@span params=cond />
 <#macro local>
 	<@span params={"data-i": i} />
 </#macro>
+<#if y><#assign ac = {"autocomplete": "off"} /><#else><#assign ac = {} /></#if>
+<@span params=ac />
+<#if z><#assign raw>data-r="1"</#assign></#if>
+<@span params=raw />
+<p ${raw}></p>
