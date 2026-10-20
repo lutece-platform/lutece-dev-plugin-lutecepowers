@@ -74,6 +74,7 @@ version the site recorded. An update is proven on an e2e bench: the artefact bef
 | `lutece-update-template-fo` | Convert a front-office template to the core macros. |
 | `lutece-v8-review` | Review a project for Lutece 8 compliance, read-only. |
 | `lutece-workflow` | Write or change a workflow module. |
+| `lutece-xss-regression-tests` | Write render tests that lock an XSS fix. |
 <!-- skills:end -->
 
 Details: [how it works](docs/how-it-works.md) (session start, hooks, rules, agents, workflows, known limits).
