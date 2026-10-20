@@ -59,8 +59,8 @@ labels that render empty. Everything these scripts check is theirs: do not re-gr
    script string). FAIL: a guard test missing (`rules/testing.md`), a `?no_esc` it does not list with a reason,
    `<#noautoesc>` or `<#outputformat>`, `params` written as a string or built by concatenation, a URL from data
    written without `safeUrl()`, `innerHTML` or `.html( )` fed with data, `HtmlMarkup.of( )` fed with request data
-   (`ofSanitized( )`), HTML built in Java put in the model as a `String`. WARN: an `on*` attribute or `style` with data
-   in a template, a value escaped by hand in Java.
+   (`ofSanitized( )`), HTML built in Java put in the model as a `String`, an `on*` attribute or a `javascript:` URL
+   (`data-lutece-action`). WARN: `style` with data in a template, a value escaped by hand in Java.
 
 ## Phase C — Build and tests
 
