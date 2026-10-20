@@ -35,3 +35,10 @@ Parameters:
 <@box attrs={'role': 'note', 'aria-label': label} />
 <@box attrs={'role': 'note'} + extra />
 </#macro>
+<#--
+- params - string - optional - extra HTML attributes of the wrapper
+- attrs - map - optional - extra HTML attributes
+-->
+<#macro wrapper params={}>
+<div<@commonAttrs params=params />></div>
+</#macro>

@@ -164,13 +164,16 @@ def fix_doc(text, nl):
     for line in text.split(nl):
         stripped = line.lstrip()
         indent = line[:len(line) - len(stripped)]
-        if stripped.startswith("- attrs (") or re.match(r"@param\s*-\s*attrs\b", stripped):
+        if stripped.startswith("- attrs (") or re.match(r"(?:@param\s*)?-\s*attrs\s*-", stripped):
             continue
         if stripped.startswith("- params (string"):
             out.append(indent + PARAMS_DOC)
             continue
         if re.match(r"@param\s*-\s*params\s*-\s*string", stripped):
             out.append(indent + PARAMS_JAVADOC)
+            continue
+        if re.match(r"-\s*params\s*-\s*string\b", stripped):
+            out.append(indent + PARAMS_JAVADOC[len("@param "):])
             continue
         m = re.match(r"(- (?:[A-Za-z_][A-Za-z0-9_]*Params|additionalParameters) \()string\b", stripped)
         if m:
