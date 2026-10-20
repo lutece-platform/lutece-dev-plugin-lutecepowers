@@ -44,9 +44,10 @@ Write the inventory down (file, line, what, planned fix) before changing anythin
 - `${x?html}`, `?xhtml`, `?xml`, `?rtf`, `?web_safe` → `${x}`; in a `<script>` string, step 5.
 - `<#noautoesc>`, `<#outputformat>`, `<#escape>`, `<#noescape>`, `<#ftl … auto_esc=…>`: remove the directive. A value
   inside it that carries HTML becomes a `HtmlMarkup` (step 4) or `richText()`, never a `?no_esc`.
-- An HTML entity inside a FreeMarker string literal is escaped once more when printed: write the character.
-  `href='Page.jsp?a=1&amp;b=2'` → `href='Page.jsp?a=1&b=2'`, `label='&#8722;'` → `label='−'`. The HTML text of the
-  template itself is not escaped and keeps its entities.
+- An HTML entity (`&name;`, `&#n;`, `&#xh;`) inside a FreeMarker string literal (macro argument, `<#assign>`,
+  `<#if>`, `<#list>`, `${'…'}`) is escaped once more when printed: write the character.
+  `href='Page.jsp?a=1&amp;b=2'` → `href='Page.jsp?a=1&b=2'`, `label='&#8722;'` → `label='−'`, `&nbsp;` → U+00A0,
+  `&#39;` → `\'`. The HTML text of the template itself is not escaped and keeps its entities.
 - A block capture `<#assign x>…</#assign>` is markup: `x?trim`, `x == 'a'`, `x?js_string` fail at render time. Assign an
   expression (`<#assign x = "…">`) or compare `x?markup_string`.
 
