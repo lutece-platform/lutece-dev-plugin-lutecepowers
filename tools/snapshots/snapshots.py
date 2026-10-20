@@ -272,10 +272,11 @@ def validate(out, renderings):
     root = os.path.join(out, "vnu")
     files = {}
     for case, html in renderings.items():
-        if html.startswith("!! ") or not case.endswith(".html"):
+        # the variant may follow the extension (x.html@variant): the template path decides, and vnu reads .html files only
+        if html.startswith("!! ") or not template_of(case).endswith(".html"):
             continue
         page = html if re.match(r"\s*(<!DOCTYPE|<html)", html, re.I) else SKELETON % html
-        path = os.path.join(root, case)
+        path = os.path.join(root, case if case.endswith(".html") else case + ".html")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, "w", encoding="utf-8").write(page)
         files[os.path.realpath(path)] = case

@@ -100,6 +100,11 @@ else
     run --update > /dev/null
     expect "a new vnu error fails" 1 "$(run --vnu)"
     expect "and is named" yes "$(has "$T/log" 'VNU-NEW  skin/plugins/demo/view.html  Duplicate ID “d”.')"
+    # a variant written after the extension (view.html@late) is validated too
+    printf '{"item": {"title": "Late", "text": "plain", "html": {"$markup": "<b>bold</b>"}}, "token": "abc123"}\n' > "$M/view.html@late.json"
+    run --update > /dev/null
+    run --vnu > /dev/null
+    expect "a variant after the extension is validated by vnu" yes "$(has "$T/log" 'VNU-NEW  skin/plugins/demo/view.html@late  Duplicate ID “d”.')"
 fi
 
 [ $fail -eq 0 ] && echo "PASS: render-snapshots.sh" || echo "FAIL: render-snapshots.sh"
