@@ -60,6 +60,7 @@ version the site recorded. An update is proven on an e2e bench: the artefact bef
 | `lutece-checkup` | Report the state of a project without changing it. |
 | `lutece-e2e` | Give a project an e2e bench that tests every screen in one command. |
 | `lutece-elasticdata` | Write or change an Elasticsearch data source module. |
+| `lutece-freemarker-performance` | Optimize FreeMarker rendering, output unchanged. |
 | `lutece-lucene-indexer` | Add Lucene search inside a plugin. |
 | `lutece-patterns` | The Lutece 8 code patterns, read before writing code. |
 | `lutece-rbac` | Add or review the permissions of a plugin. |
