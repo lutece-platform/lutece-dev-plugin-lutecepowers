@@ -29,13 +29,17 @@ python3 ${LUTECEPOWERS_ROOT}/tools/autoescape/params_codemod.py --dry-run --chec
     webapp/WEB-INF/templates > target/autoescape/params-dry-run.txt
 grep -rnE '\?(html|xhtml|xml|rtf|web_safe)\b|<#(noautoesc|outputformat|escape|noescape)\b|auto_esc' webapp src/sql
 grep -rnE 'getHtml\( *\)|getSiteLink|"[^"]*<(br|strong|a|ul|li|p|span|div)\b' src/java
+grep -rnE '=.*(&[a-zA-Z]+;|&#[0-9]+;|<[a-zA-Z/])' src/java --include='*.properties'
 ```
 
 - `lutece-check.sh`: TM09 lists the templates that no longer parse (`?html` and its siblings stop the parse), TD63 the
   values written in a JavaScript string. `--explain CODE` gives the fix of any code it prints.
 - The codemod dry run lists every macro call whose attributes are not yet a `params` map, and the GUARD lines: event
   handlers and `javascript:` URLs the guard test refuses.
-- The last `grep` is a starting list of model values carrying HTML built in Java; follow each to its `model.put`.
+- The `src/java` `grep` is a starting list of model values carrying HTML built in Java; follow each to its `model.put`.
+- The bundle `grep` lists messages holding an entity or a tag. Written by `#i18n{…}` in a template, they stay HTML; read
+  from Java (`I18nService.getLocalizedString`: a `ReferenceList` label, a default title, a group description), they are
+  escaped once more and show as text: rewrite them as plain text (`rules/freemarker-escaping.md`, HTML from Java).
 
 Write the inventory down (file, line, what, planned fix) before changing anything.
 
