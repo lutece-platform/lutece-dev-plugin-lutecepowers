@@ -69,6 +69,13 @@ ends the string).
 - An i18n label that holds an entity (`&laquo;` in the paginator labels) is written `?no_esc` and listed, with its
   reason, in the guard test's `UNESCAPED_ALLOWED`.
 
+## Rich text
+
+- A rich text value is stored as its editor produces it: no conversion to HTML on save, no escaping on input.
+- It is rendered only by `${richText( x! )}`. `RichTextContentService` picks the parser (`IRichTextContentParser` CDI
+  beans) from the prefix of the stored content; content without a prefix is HTML and is sanitized. A new editor format
+  is a new parser, never a template change.
+
 ## HTML from Java
 
 - `HtmlMarkup.of( strHtml )`: HTML the application renders (a processed template, a fragment built from escaped
