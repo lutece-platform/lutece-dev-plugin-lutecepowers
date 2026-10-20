@@ -126,8 +126,10 @@ on the sites that already hold it.
 Copy the core guard test `FreeMarkerAutoEscapeTest` (lutece-core, `src/test/java/fr/paris/lutece/portal/service/template/`)
 as `<Plugin>TemplatesAutoEscapeTest` under the plugin's `src/test/java/…/web/`, every test method kept. Replace its
 `UNESCAPED_ALLOWED` with this artifact's own `?no_esc` values, one entry per reason, the reason written above it. An
-entry is a review item: prefer a `HtmlMarkup` in Java to a new one. The checks it must hold: `rules/testing.md`,
-escaping guard test.
+entry is a review item: prefer a `HtmlMarkup` in Java to a new one. Add the plugin-side check
+`testNoEntityInMacroArguments` (an entity `&name;`, `&#n;` or `&#xh;` in a quoted macro argument is escaped twice), as
+written in the guard test of module-mylutece-database (`MyLuteceDatabaseTemplatesAutoEscapeTest`). The checks it must
+hold: `rules/testing.md`, escaping guard test.
 
 ## 8. Proof
 
