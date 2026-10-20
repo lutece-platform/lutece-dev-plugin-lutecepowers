@@ -84,15 +84,24 @@ See `dependency-convergence.md` for the Jakarta EE 10 baseline and the enforcer 
 ## Escaping guard test and render test
 
 An artifact with templates carries a guard test over `webapp/WEB-INF/templates`, modelled on the core
-`FreeMarkerAutoEscapeTest`, and a render test for each value a fix protects (`rules/freemarker-escaping.md`):
-- **Guard test**: every template parses with the HTML output format and `ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY`; no
-  template escapes by hand (`?html`, `<#noautoesc>`, `<#outputformat>`…); every `?no_esc` matches an entry of a
-  whitelist that states its reason; `?js_string?no_esc` sits inside a `<script>` element; interpolated attribute
-  values are quoted; no `params` is built by concatenation.
-- **Render test**: render the template (or the bean's view) with a payload per context in the model:
-  `"><svg onload=alert(1)>` in text and attributes, `javascript:alert(1)` and `JaVa\tScript:` in URLs, `</script>`
-  and `'` in script strings, `)` and `expression(` in CSS. Assert on the raw HTML, never on a decoded one: `&lt;svg`
-  present and no `<svg`, the refused URL replaced by the fallback; a `HtmlMarkup` value keeps its tags.
+`FreeMarkerAutoEscapeTest`, and a render test for each value a fix protects (`rules/freemarker-escaping.md`).
+
+**Guard test**, one test method per check of the core model:
+- every template parses with the HTML output format and `ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY`;
+- no template escapes by hand (`?html`, `<#noautoesc>`, `<#outputformat>`…);
+- every `?no_esc` matches an entry of a whitelist that states its reason;
+- `?js_string?no_esc` sits inside a `<script>` element; interpolated attribute values are quoted;
+- `testNoParamsInterpolateAValueInAString`: no `params` is a string built from a value;
+- `testNoEventHandlerNorJavaScriptUrl`: no event handler and no `javascript:` URL. Copy its patterns, applied to the
+  source once FreeMarker comments and `<#if>` / `<#elseif>` conditions are removed (`(?s)<#--.*?-->|<#(?:if|elseif)\b[^>]*>`):
+  - `EVENT_HANDLER`: `(?i)(?<![\w.-])on[a-z]+\s*=\s*["'\\]|['"]on[a-z]+['"]\s*:\s*['"]`
+  - `JAVASCRIPT_URL`: `(?i)javascript\s*:`
+
+**Render test**: render the template (or the bean's view) with a payload per context in the model:
+`"><svg onload=alert(1)>` in text and attributes, `javascript:alert(1)` and `JaVa\tScript:` in URLs, `</script>` and
+`'` in script strings, `)` and `expression(` in CSS. Assert on the raw HTML, never on a decoded one: `&lt;svg`
+present and no `<svg`, the refused URL replaced by the fallback; a `HtmlMarkup` value keeps its tags. Run it with
+`portal.template.params.strict=true`, so a refused `params` name fails.
 
 ## Naming trap: LuteceTestCase
 
