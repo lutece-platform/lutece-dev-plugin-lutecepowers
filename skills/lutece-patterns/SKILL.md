@@ -57,3 +57,4 @@ implementations of one interface: `CDI.current( ).select( IProvider.class ).stre
 3. `securityTokenAction` on confirmation views, so the confirm button carries the token of the action.
 4. `RBACService.getAuthorizedCollection( )` when RBAC is on; `AdminWorkgroupService.getAuthorizedCollection( )` for
    workgroups.
+5. Output escaping (templates and the HTML a bean puts in the model): `rules/freemarker-escaping.md`.

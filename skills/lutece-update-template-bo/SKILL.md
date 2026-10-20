@@ -46,6 +46,7 @@ If the clone is missing, the theme also ships in any assembled site under
 - Situational patterns — bulk actions, search and filter headers, editor toolbars, modals: [reference/patterns.md](reference/patterns.md)
 - Complete page examples to copy from: [reference/examples.md](reference/examples.md)
 - List layout, messages and i18n keys that exist: `rules/template-back-office.md`
+- Output escaping, `params`, values in scripts and URLs, rich text: `rules/freemarker-escaping.md`
 
 ## Mandatory conventions
 
@@ -176,7 +177,7 @@ Rule: `rules/template-back-office.md` § List Layout. `@manageFeature` for entit
 - **No offcanvas**, ever. Content written in the page itself (a search form, a small creation form, properties) goes
   in a modal opened by a button:
   ```freemarker
-  <@button type='button' title='#i18n{portal.util.labelSearch}' buttonIcon='search' params='data-bs-toggle="modal" data-bs-target="#searchModal"' />
+  <@button type='button' title='#i18n{portal.util.labelSearch}' buttonIcon='search' params={ "data-bs-toggle": "modal", "data-bs-target": "#searchModal" } />
   <@modal id='searchModal'>
       <@modalHeader modalTitle='#i18n{portal.util.labelSearch}' />
       <@modalBody><@tform action='…'>…</@tform></@modalBody>

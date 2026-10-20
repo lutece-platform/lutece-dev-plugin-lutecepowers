@@ -54,7 +54,7 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
 - Signature (`components/alert/cAlert.ftl`): `id title isHtmlTitle=false htmlTitleLevel=3 type='primary' iconType='informative' class classText dismissible=false params`
 - `title` is the main message; nested content is secondary (`alert-content`). Self-closing when there is no body: `<@cAlert type='warning' title=msg />`
 - `type` sets the class `alert-${type}`, and `cAlert.ftl` gives `danger`, `warning` and `success` their own icon and ARIA role; any other value (`primary`, `info`) keeps the `info-circle` icon and `role="status"`. The theme's `components/alert.css` styles `alert-primary` and `alert-info`. A first class token among `warning`, `primary`, `danger`, `success` in `class` (`class='danger'`) overrides `type`; both work, prefer `type`
-- `isHtmlTitle=true` when the message carries markup; `dismissible=true` for a closable alert
+- `isHtmlTitle=true` writes the title as a heading of level `htmlTitleLevel`; the title stays escaped text (markup comes as a `HtmlMarkup` model value); `dismissible=true` for a closable alert
 - Inline icon SVGs are unnecessary, the macro handles the icon (`iconType`)
 - The DOM is `alert > alert-header (alert-icon, alert-text) + alert-content`: CSS written for a flat `.alert > .alert-title` does not apply
 
@@ -183,10 +183,11 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
   <#-- CORRECT -->
   <@cInput type='number' min=1 max=nbplaces />
   ```
-- Other attributes not covered (e.g. `onkeypress`) stay in `params`
+- Other attributes not covered go in the `params` map; an event handler (`onkeypress`) never does
 
 ### cInput - Extra HTML attributes
-- Use `params` for attributes not covered by the macro parameters: `params='onkeypress="return fn(event);"'`
+- `params` is a map of the attributes the macro parameters do not cover: `params={ "inputmode": "numeric" }`
+- No `on*`, `style` or URL attribute in `params` (`rules/freemarker-escaping.md`): attach a handler with `addEventListener` in the plugin's JS file
 - Dynamic validation classes: **always include `form-control`**: `class='form-control ${classPassword!}'`
 
 ### Macro parameters - Complex dynamic values
@@ -200,7 +201,7 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
   <#assign stepTwoHref>jsp/site/Portal.jsp?id=${form.id}<#if condition>&ref=${ref}</#if></#assign>
   <@cStepDone actionHref=stepTwoHref ...>
   ```
-- For HTML attributes via `params`, same rule:
+- For HTML attributes, same rule: compute the value, then pass it in the `params` map, which escapes it:
   ```freemarker
   <#assign btnTitle = '#i18n{label.lastLogin} : '>
   <#if user.getLastLogin()?has_content>
@@ -208,13 +209,13 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
   <#else>
       <#assign btnTitle = btnTitle + '#i18n{label.never}'>
   </#if>
-  <@cBtn params='title="${btnTitle}"' ... />
+  <@cBtn params={ "title": btnTitle } ... />
   ```
-- This avoids quote-escaping problems (`&apos;`) and ParseExceptions
+- Never build the attribute itself as a string (`params='title="${btnTitle}"'`): an interpolation in a string literal is not escaped
 
 ### cImg - Images
 - `class='img-fluid'` is applied by default, no need to specify it
-- Extra HTML attributes via `params`: `params='width="72"'`
+- Extra HTML attributes via the `params` map: `params={ "width": "72" }`
 
 ### chList / chItem - Styled lists
 - For Bootstrap lists: `<@chList class='list-group'>` + `<@chItem class='list-group-item'>`
@@ -223,14 +224,14 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
 ### cCheckbox - Checkboxes
 - Main params: `name` (required), `label` (required), `value`, `id`, `checked` (boolean), `inline` (boolean), `required` (boolean), `disabled` (boolean), `params`
 - `label` is **required**: if the field has no visible title, keep the real text and hide it with `labelClass='visually-hidden'` (`cFormCheck.ftl` handles that class), never `label='&nbsp;'`
-- **No `title` parameter**: pass the title in `params`: `params='title="my tooltip"'`
+- **No `title` parameter**: pass the title in `params`: `params={ "title": "my tooltip" }`
 - **Pre-build dynamic values** with `<#assign>` before calling the macro:
   ```freemarker
   <#assign isChecked = false>
   <#if someCondition><#assign isChecked = true></#if>
-  <#assign cbParams = ''>
-  <#if field.comment?? && field.comment != ''>
-      <#assign cbParams = 'title="${field.comment}"'>
+  <#assign cbParams = {}>
+  <#if field.comment?has_content>
+      <#assign cbParams = { "title": field.comment }>
   </#if>
   <#assign cbLabelClass><#if field.noDisplayTitle>visually-hidden</#if></#assign>
   <@cCheckbox name='myField' id='myField_${field.id}' value='${field.id}' checked=isChecked label=field.title labelClass=cbLabelClass params=cbParams inline=isInline />
@@ -375,8 +376,8 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
 - `type` selects the tag (`span` default, `em`, `strong`, `small`, `time`, `i`…); extra attributes go in `params`
 - FreeMarker accepts `<@cInline ... />` for an empty element, no closing tag required:
   ```freemarker
-  <@cInline class='bl-marker' params='data-id="1"' />
-  <@cInline type='time' params='datetime="${updateDateIso}"'>${blog.updateDate?string('d MMMM yyyy')}</@cInline>
+  <@cInline class='bl-marker' params={ "data-id": "1" } />
+  <@cInline type='time' params={ "datetime": updateDateIso }>${blog.updateDate?string('d MMMM yyyy')}</@cInline>
   ```
 
 ### cFigure - Figures with caption
@@ -441,7 +442,7 @@ Standard mapping of the most common jQuery operations:
 | `$el.removeAttr('foo')` | `el.removeAttribute('foo')` |
 | `$el.data('foo')` | `el.dataset.foo` |
 | `$el.text()`, `$el.text('...')` | `el.textContent` (read/write) |
-| `$el.html()`, `$el.html('...')` | `el.innerHTML` (read/write) |
+| `$el.html()`, `$el.html('...')` | `el.textContent` for text; build markup with `document.createElement`; never `innerHTML` with data |
 | `$el.val()`, `$el.val('...')` | `el.value` (read/write) |
 | `$el.width()`, `$el.height()` | `el.offsetWidth`, `el.offsetHeight` |
 | `$el.css('color')` (read) | `getComputedStyle(el).color` |
@@ -450,7 +451,7 @@ Standard mapping of the most common jQuery operations:
 | `$el.append(child)` | `el.appendChild(child)` or `el.append(child)` |
 | `$el.prepend(child)` | `el.prepend(child)` |
 | `$el.remove()` | `el.remove()` (already native) |
-| `$el.empty()` | `el.replaceChildren()` or `el.innerHTML = ''` |
+| `$el.empty()` | `el.replaceChildren()` |
 | `$el.on('click', fn)` | `el.addEventListener('click', fn)` |
 | `$el.off('click', fn)` | `el.removeEventListener('click', fn)` |
 | `$el.click(fn)`, `.keydown(fn)`, `.submit(fn)` | `el.addEventListener('click', fn)`, `'keydown'`, `'submit'` |
