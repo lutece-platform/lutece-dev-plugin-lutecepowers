@@ -105,6 +105,9 @@ The macros write their attributes with the core function `htmlAttributes( macroA
 - A name the macro writes itself is refused: use the macro parameter (`title`, `name`, `href`, `action`…), with
   `safeUrl()` for a URL from data; a class for the look, `cssUrl()` in a dedicated parameter for a dynamic image.
 - Every value is escaped, markup included. `true` writes the attribute alone, `false` writes nothing.
+- A markup value (a capture, `richText()`, `HtmlMarkup`) gives its text to the attribute, not its HTML. Rich content
+  goes in the body of an element, never in an attribute read as HTML (`data-bs-content` or `data-bs-title` with
+  `data-bs-html`).
 - A refused name: with `portal.template.params.strict=false` (production default, `config.properties`) the attribute
   is left out and a WARN names it and the template, never the value; with `true` (the `%test` profile) the rendering
   fails.
