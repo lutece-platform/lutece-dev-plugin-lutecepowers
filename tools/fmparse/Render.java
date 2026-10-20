@@ -296,9 +296,9 @@ public class Render
 
         /** Parses a JSON object into a map. */
         @SuppressWarnings( "unchecked" )
-        static Map<String, Object> parse( String text ) { return (Map<String, Object>) new Json( text ).value( ); }
+        static Map<String, Object> parse( String text ) throws TemplateModelException { return (Map<String, Object>) new Json( text ).value( ); }
 
-        Object value( )
+        Object value( ) throws TemplateModelException
         {
             ws( );
             char c = s.charAt( i );
@@ -314,9 +314,17 @@ public class Render
             return num.contains( "." ) || num.contains( "e" ) || num.contains( "E" ) ? (Object) Double.parseDouble( num ) : (Object) Long.parseLong( num );
         }
 
-        /** A {"$date": "yyyy-MM-dd[THH:mm:ss]"} object becomes a java.util.Date, so a template's ?date / ?is_date branch renders offline. */
-        static Object typed( Map<String, Object> m )
+        /**
+         * A {"$date": "yyyy-MM-dd[THH:mm:ss]"} object becomes a java.util.Date, so a template's ?date / ?is_date branch
+         * renders offline; a {"$markup": "<b>x</b>"} object becomes an HTML markup value, printed without escaping as
+         * an HtmlMarkup of the model is.
+         */
+        static Object typed( Map<String, Object> m ) throws TemplateModelException
         {
+            if ( m.size( ) == 1 && m.get( "$markup" ) instanceof String )
+            {
+                return HTMLOutputFormat.INSTANCE.fromMarkup( (String) m.get( "$markup" ) );
+            }
             if ( m.size( ) == 1 && m.get( "$date" ) instanceof String )
             {
                 String v = (String) m.get( "$date" );
@@ -326,7 +334,7 @@ public class Render
             return m;
         }
 
-        Map<String, Object> object( )
+        Map<String, Object> object( ) throws TemplateModelException
         {
             Map<String, Object> m = new HashMap<>( );
             i++;
@@ -346,7 +354,7 @@ public class Render
             }
         }
 
-        List<Object> array( )
+        List<Object> array( ) throws TemplateModelException
         {
             List<Object> l = new ArrayList<>( );
             i++;
