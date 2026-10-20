@@ -1,0 +1,92 @@
+---
+description: "Lutece 8 FreeMarker output escaping: always-on HTML auto-escaping, what to write per output context, HtmlMarkup, richText, safeUrl, cssUrl, macro params, JavaScript sinks, no escaping at input"
+globs: **/templates/**, **/web/**/*.java
+alwaysApply: false
+---
+# FreeMarker Output Escaping — Lutece 8
+
+## Configuration
+
+- HTML auto-escaping is always on, in the front office and the back office. `AbstractFreeMarkerTemplateService`
+  (library-freemarker) sets the HTML output format with `ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY`; the core
+  `FreeMarkerTemplateService` ignores `service.freemarker.templateAutoEscape=false` and logs an ERROR. No property
+  brings the unescaped mode back.
+- Every `.html` and `.ftl` file, macro libraries included, is HTML. A `.js`, `.json` or `.css` template has the
+  JavaScript, JSON or CSS output format: nothing is HTML-escaped there, the template escapes its strings itself
+  (`'${x?js_string}'`, `"${x?json_string}"`) and `?no_esc` does not apply.
+- `url_escaping_charset` is UTF-8: `${x?url}` takes no argument.
+
+## What to write, per output context
+
+| Context | Write | Never |
+|---|---|---|
+| HTML text | `${x}` | `${x?html}` (does not parse), `${x?no_esc}` |
+| Attribute value | `title="${x}"`, always quoted | `title=${x}`: a space or `=` in the data adds an attribute |
+| URL parameter | `href="page.jsp?id=${x?url}"` | `${x}` alone in a query string |
+| Whole URL from data (`href`, `src`, `action`, `formaction`, `location`) | `href="${safeUrl(x)}"` | `${x}`: `javascript:` survives HTML escaping |
+| CSS `url()` | `style="background-image:url('${cssUrl(x)}')"` | any other data in `style` or `<style>`: use a class |
+| JavaScript string inside `<script>` | `'${x?js_string?no_esc}'`, `"${x?json_string?no_esc}"` | `${x}`, `${x?js_string}` (the entities stay literal in a script) |
+| Number in a script or an attribute | `${n?c}` | `${n}`: the decimal separator follows the locale |
+| JSON for a script | a JSON endpoint, or `data-x="${json}"` read with `JSON.parse( el.dataset.x )` | a JSON string written in `<script>` with `?no_esc` |
+| Event handler attribute (avoid) | `onclick="f('${x?js_string}')"`, no `?no_esc` | `?js_string?no_esc` outside `<script>` |
+| Rich text entered by a user | `${richText(x)}`: sanitized at render time | `${x?no_esc}` |
+| HTML built by the application in Java | a `HtmlMarkup` model value, written `${x}` | a `String` holding HTML (it prints as text) |
+| HTML comment, `<style>` body, tag or attribute name | no data | |
+
+`safeUrl( url, fallback='#' )` keeps a relative URL and the `http`, `https`, `mailto` and `tel` schemes, ignoring white
+space and control characters when it reads the scheme; anything else returns the fallback. `cssUrl( url )` returns
+`''` for a URL holding a quote, a parenthesis, a backslash, a space or `< >`.
+
+## Escape hatches
+
+- Never write `<#noautoesc>`, `<#outputformat>`, `<#ftl output_format=… auto_esc=…>`, `<#escape>`, `<#noescape>`,
+  `?html`, `?xhtml`, `?xml`, `?rtf` or `?web_safe`.
+- `?no_esc` is written only as `?js_string?no_esc` or `?json_string?no_esc` inside a `<script>` element, or on a value
+  listed with its reason in the guard test (`rules/testing.md`). Each listed value is a review item: prefer
+  `HtmlMarkup` in Java to a new entry.
+
+## HTML from Java
+
+- `HtmlMarkup.of( strHtml )`: HTML the application renders (a processed template, a fragment built from escaped
+  parts). `HtmlMarkup.ofAll( listHtml )`: a list of such fragments. `HtmlMarkup.ofSanitized( strHtml )`: HTML from a
+  user, passed through `XSSSanitizerService` first.
+- The consumer that puts the value in the model marks it, and a test asserts the rendered output (tags kept, data
+  escaped).
+- Markup (`TemplateHTMLOutputModel`) is not `Serializable`: never keep it in a session object; mark it when the model
+  is built.
+- A block capture `<#assign x>…</#assign>` is markup: its interpolations are escaped, and `?trim`, `==` and
+  `?js_string` fail on it. An interpolation inside a string literal (`'a="${x}"'`) is not escaped.
+
+## Macro attributes: `params`
+
+- `params` is a map: `params={ "aria-label": label, "data-id": item.id }`. A string or a markup `params` is a render
+  error. `attrs` no longer exists.
+- Names are literals of the template, never data. Accepted: `aria-*`, `data-*` except `data-bs-sanitize` and
+  `data-bs-allow-list`, and the fixed list of HTML attribute names of the core attribute writer.
+- Never in `params`: a URL attribute (`href`, `src`, `srcset`, `action`, `formaction`, `poster`, `xlink:href`…),
+  `style`, an `on*` handler. Use the dedicated macro parameter (`href`, `action`…) with `safeUrl()` for a URL from
+  data, a class for the look (`cssUrl()` in a dedicated parameter for a dynamic image), and for behaviour the
+  `data-lutece-action` attribute of the core (`back`, `submit`, `confirm`) or a listener in the plugin's JS file.
+- Every value is escaped, markup included.
+- A name outside the list: `portal.template.params.strict=false` (production) logs a WARN naming the attribute and
+  the template, never the value; `true` (tests, CI) throws.
+- A dedicated parameter of the macro (`title`, `name`, `target`, `enctype`, `value`…) wins over `params`: use it.
+- Never build attributes by concatenation: `'title="' + x + '"'`, `<#assign p = 'title="${x}"'>`.
+
+## JavaScript
+
+- Write data into the DOM through `textContent`, `value`, `setAttribute` (non-URL attribute) or
+  `document.createElement`; never `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` or jQuery
+  `.html( )` / `.append( string )` with data.
+- A `data-*` value read back by JavaScript (`dataset`, `getAttribute`) is data again: the same sinks apply, and a URL
+  read from it is checked like `safeUrl()` before it reaches `location` or `href`.
+- Attach handlers with `addEventListener` in the plugin's JS file, not with `on*` attributes.
+
+## Input: never escape at the entry
+
+- Escaping happens once, at output. Never escape a value in Java or on input (`StringEscapeUtils.escapeHtml4`,
+  `replace( "<", "&lt;" )`, WB11): auto-escaping encodes it again and the page shows `&lt;` instead of `<`.
+- The request filter `SafeRequestFilter` (`lutece.safe.request.*.sanitizeFilterMode`) encodes parameters on input;
+  with auto-escaping it double-encodes (a `"` typed in a form displays as `&#34;`). It is removed together with
+  always-on auto-escaping: read the raw parameter.
+- Validate each field instead (length, pattern, allowed values) and refuse what does not fit.

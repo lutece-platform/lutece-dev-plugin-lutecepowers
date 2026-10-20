@@ -79,6 +79,19 @@ See `dependency-convergence.md` for the Jakarta EE 10 baseline and the enforcer 
 - NEVER use `fr.paris.lutece.test.MokeHttpServletRequest` (v7 legacy, removed in v8)
 - For CDI beans in tests, use `@Inject` with Weld-testing or `CDI.current().select()`
 
+## Escaping guard test and render test
+
+An artifact with templates carries a guard test over `webapp/WEB-INF/templates`, modelled on the core
+`FreeMarkerAutoEscapeTest`, and a render test for each value a fix protects (`rules/freemarker-escaping.md`):
+- **Guard test**: every template parses with the HTML output format and `ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY`; no
+  template escapes by hand (`?html`, `<#noautoesc>`, `<#outputformat>`…); every `?no_esc` matches an entry of a
+  whitelist that states its reason; `?js_string?no_esc` sits inside a `<script>` element; interpolated attribute
+  values are quoted; no `params` is built by concatenation.
+- **Render test**: render the template (or the bean's view) with a payload per context in the model:
+  `"><svg onload=alert(1)>` in text and attributes, `javascript:alert(1)` and `JaVa\tScript:` in URLs, `</script>`
+  and `'` in script strings, `)` and `expression(` in CSS. Assert on the raw HTML, never on a decoded one: `&lt;svg`
+  present and no `<svg`, the refused URL replaced by the fallback; a `HtmlMarkup` value keeps its tags.
+
 ## Naming trap: LuteceTestCase
 
 `LuteceTestCase` still runs, JUnit-3 style, every public method whose name starts with `test`. A JUnit 5
