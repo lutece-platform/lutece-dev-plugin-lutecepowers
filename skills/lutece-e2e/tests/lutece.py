@@ -743,22 +743,30 @@ def server_errors(mark, allow=()):
     return out
 
 
+SCRIPT_SYNTAX_ERROR = re.compile(r"SyntaxError|Unexpected (identifier|token|string|end of input)|Invalid or unexpected token|"
+                                 r"missing \) after argument list|unterminated string", re.I)
+"""A script that does not parse: on a Lutece page, the sign of a value written into an inline script without
+?js_string?no_esc (rules/freemarker-escaping.md), an injection point. Never noise, never subtracted as a baseline."""
+
 FAILED_RESOURCE_ECHO = re.compile(r"Failed to load resource", re.I)
 """The console line the browser writes for a failed sub-request: it names no url, so it is judged with the requests."""
 
 
 def console_noise(page, baseline=None):
     """Console messages and JS errors worth failing on: everything the bench did not declare, minus a baseline.
-    On the v7 leg, the surrounding site's own noise is excluded (see V7_ENV_NOISE)."""
+    On the v7 leg, the surrounding site's own noise is excluded (see V7_ENV_NOISE). A script syntax error is never
+    subtracted nor allowed (SCRIPT_SYNTAX_ERROR)."""
     base = baseline or {}
+    base = {k: [x for x in (v or []) if not SCRIPT_SYNTAX_ERROR.search(x or "")] for k, v in base.items()}
     core_asset = lambda t: any(p.search(t or "") for p in CORE_ASSET_NOISE)
     if os.environ.get("E2E_VERSION") == "v7":
         allowed = lambda t: console_allowed(t) or core_asset(t) or any(p.search(t or "") for p in V7_ENV_NOISE)
     else:
         allowed = lambda t: console_allowed(t) or core_asset(t)
-    errs = [e for e in page.obs["errors"] if e not in (base.get("errors") or []) and not allowed(e)]
+    syntax = lambda t: bool(SCRIPT_SYNTAX_ERROR.search(t or ""))
+    errs = [e for e in page.obs["errors"] if e not in (base.get("errors") or []) and (syntax(e) or not allowed(e))]
     noise = [c["text"] for c in page.obs["console"]
-             if c["text"] not in (base.get("console") or []) and not allowed(c["text"])]
+             if c["text"] not in (base.get("console") or []) and (syntax(c["text"]) or not allowed(c["text"]))]
     bad = [r for r in page.obs["requests"]
            if (r["status"] != 0 or "error" in r) and r["url"] not in (base.get("requests") or [])
            and not allowed(r["url"])]

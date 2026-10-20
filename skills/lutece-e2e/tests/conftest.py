@@ -62,8 +62,9 @@ def bo(browser, bo_state, request):
 def fo_theme_baseline(browser):
     """The console/JS-error signatures the assembled site's default front-office theme emits on its own, captured
     once on the bare portal home. A plugin FO page is judged against this baseline: only noise the plugin adds
-    counts as its defect; the shared theme's own errors (e.g. an unescaped datastore value in an inline script) are
-    environment, reported apart, never charged to the plugin."""
+    counts as its defect; the shared theme's own errors are environment, reported apart, never charged to the
+    plugin. A script syntax error is the exception: it marks a value written into a script without JavaScript
+    escaping, an injection point, and fails the page whoever wrote it (lutece.SCRIPT_SYNTAX_ERROR)."""
     ctx = browser.new_context(viewport={"width": 1440, "height": 1000}, locale="fr-FR")
     page = ctx.new_page()
     lutece.observe(page)
