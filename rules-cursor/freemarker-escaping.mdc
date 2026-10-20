@@ -54,7 +54,8 @@ value may be a boolean or a string (core `paginationJsFlag`, `paginationAdmin.ft
 
 `#dskey{key}` and `#i18n{key}` are replaced after the rendering (`AppTemplateService`), unescaped: in an attribute
 write `${dskey('key')}` or `${i18n('key')}`, escaped like any value; in a script string,
-`'${dskey('key')?js_string?no_esc}'`.
+`'${dskey('key')?js_string?no_esc}'` or `'${i18n('key')?js_string?no_esc}'` (an apostrophe of a `#i18n{key}` message
+ends the string).
 
 ## Escape hatches
 
