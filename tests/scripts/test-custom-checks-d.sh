@@ -75,6 +75,7 @@ put good "$A/good.html" "<@addRequiredBOJsFiles />
 import LuteceAutoComplete from './themes/shared/modules/luteceAutoComplete.js';
 new LuteceAutoComplete( document.getElementById( 'a' ) );
 </script>"
+put good "$A/escaped.html" "<p>\${x?no_esc}</p><script>const t = '\${x?js_string?no_esc}';</script>"
 put good "$S/good.html" "<@addRequiredJsFiles />
 <@addFileInput fieldName='f' handler=handler cssClass='' multiple=true />
 <@addUploadedFilesBox fieldName='f' handler=handler listFiles=listFiles />
@@ -101,6 +102,7 @@ put bad "$A/tm03-ftl.ftl" "<@addUploadedFilesBox
     fieldName='f' />"
 put bad "$S/tm07-info.html" "<#list infos as info><p>\${info.message}</p></#list>"
 put bad "$A/tm09.html" "<#if x>open"
+put bad "$A/tm09-html.html" "<p>\${x?html}</p>"
 put bad "$A/tm10.html" "<@offcanvas id='o' title='t'>body</@offcanvas>"
 put bad "$S/tm10-markup.html" "<button data-bs-toggle=\"offcanvas\" data-bs-target=\"#o\">x</button>"
 put bad "$S/tm11-form.html" "<form action='jsp/site/Portal.jsp' method='post'></form>"
@@ -118,13 +120,13 @@ printf '0\t%s\tV8FLOOR ok\n' "$T/jquery/pom.xml" > "$T/jquery/target/.v8-floor"
 run jquery
 
 project design-bad
-put design-bad "$A/tm08.html" "<a href=\"jsp/admin/plugins/x/ManageX.jsp?q=\${q?url}\">x</a>"
+put design-bad "$A/tm08.html" "<#assign k = ( i == 1 && n!1 == 1 )?then( 'a', 'b' )>"
 run design-bad
 
 project design-good
 put design-good webapp/WEB-INF/templates/admin/themes/tabler/aButton.ftl "<#macro aButton href='' title='' color='primary' deprecated...></#macro>"
-put design-good "$A/tm08.html" "<a href=\"jsp/admin/plugins/x/ManageX.jsp?q=\${q?url('UTF-8')}\">x</a>
-<#-- <a href=\"x?q=\${c?url}\">x</a> -->
+put design-good "$A/tm08.html" "<#assign k = ( i == 1 && (n!1) == 1 )?then( 'a', 'b' )>
+<a href=\"jsp/admin/plugins/x/ManageX.jsp?q=\${q?url}\">x</a>
 <@aButton href='jsp/admin/plugins/x/ManageX.jsp' title='#i18n{portal.util.labelCancel}' color='light' />"
 run design-good
 
@@ -140,6 +142,7 @@ names bad TM07 "$S/tm07-info.html"
 names bad TM03 "$A/tm03-ftl.ftl"
 names bad TM02 "$S/tm02-url.html"
 names bad TM09 "$A/tm09.html"
+names bad TM09 "$A/tm09-html.html"
 names bad TM10 "admin/plugins/x/tm10.html"
 names bad TM10 "skin/plugins/x/tm10-markup.html"
 names bad TM11 "tm11-form.html"
@@ -162,7 +165,7 @@ expect good TM13 PASS
 expect jquery TM02 WARN
 names jquery TM02 "webapp/js/plugins/x/x.js"
 expect design-bad TM08 WARN
-names design-bad TM08 "tm08.html:1 TD66"
+names design-bad TM08 "tm08.html:1 TD65"
 expect design-good TM08 PASS
 
 [ "$fails" -eq 0 ] && { echo "PASS: TM02 to TM12 fire on their defect and stay silent on the v8 form"; exit 0; }

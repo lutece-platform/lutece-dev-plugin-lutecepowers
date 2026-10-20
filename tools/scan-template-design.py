@@ -72,11 +72,10 @@ Both sides
   TD58 WARN  a form spanning several @box whose submit button sits in the @boxFooter of one of them
   TD61 WARN  script or stylesheet (js/, css/, themes/, images/) the assembled webapp does not carry: a 404 on load
   TD63 WARN  text value (title, name, label, description, comment, message...) interpolated into a JS string literal
-             without ?js_string: an apostrophe ends the string, the script dies, and the value is injected
+             of an inline script without ?js_string?no_esc (or ?json_string?no_esc): an apostrophe ends the string, the
+             script dies, and the value is injected; ?js_string alone leaves HTML entities in the script
   TD65 WARN  default value followed by an operator without parentheses (x!1 == 1, a && x!0 > 1): FreeMarker 2.3 gives
              the right side of ! a very low precedence, the expression reads x!(1 == 1) and fails at render time
-  TD66 WARN  ?url or ?url_path without a charset: Lutece sets no url_escaping_charset, the page fails at render time
-             -> ?url('UTF-8'), unless the template declares <#setting url_escaping_charset=...>
   TD68 WARN  a quoted argument to a core macro parameter the macro compares to a number (@input maxlength='${x}'):
              FreeMarker cannot compare a string with a number, the page fails -> x?number or a bare number
   TD69 WARN  a literal id (HTML attribute or macro id=) inside a <#list>: every item emits the same id
@@ -276,15 +275,15 @@ def looked_up_id_clashes(text):
 
 def unescaped_js_strings(text):
     """(expression, line) of each text value interpolated into a quoted string of an inline script without
-    ?js_string (or ?json_string, ?c, ?html, which turns the apostrophe into an entity): an apostrophe in the data ends
-    the JS string."""
+    ?js_string?no_esc (or ?json_string?no_esc, or ?c for a number): an apostrophe in the data ends the JS string, and
+    under HTML auto-escaping ?js_string alone writes entities a script does not decode."""
     out = {}
     for block in re.finditer(r"<script\b(?![^>]*\bsrc\s*=)[^>]*>(.*?)</script>", text, flags=re.S | re.I):
         code = block.group(1)
         for lit in re.finditer(r"'(?:[^'\\\n]|\\.)*'|\"(?:[^\"\\\n]|\\.)*\"", code):
             for expr in re.finditer(r"\$\{([^}]*)\}", lit.group(0)):
                 body = expr.group(1)
-                if re.search(r"\?(js_string|json_string|c|html)\b", body):
+                if re.search(r"\?(?:js_string|json_string)\?no_esc\b|\?c\b", body):
                     continue
                 base = re.split(r"[!?(]", body.strip(), maxsplit=1)[0].strip()
                 if JS_TEXT_FIELD.search(base.split(".")[-1]):
@@ -961,8 +960,6 @@ def check_common(text, findings, kind, know):
     for ident, line in picker_id_clashes(text):
         add(findings, "TD64", "WARN", line, "date/time field '%s' shares its id with another control of the template (@input and @select default the id to the name): the picker binds both and a ghost input appears -> give each control its own id" % ident)
     add_grouped(findings, "TD65", "WARN", default_precedence(text), "default value followed by an operator without parentheses (x!1 == 1, a && x!0 > 1): FreeMarker 2.3 reads x!(1 == 1), the condition gets a number and the page fails with NonBooleanException -> (x!1) == 1, or <#assign> the value first")
-    hits = [] if re.search(r"<#setting\s+url_escaping_charset", text) else [line_of(text, m.start()) for m in re.finditer(r"\?url(?:_path)?\b(?!\s*\()", re.sub(r"<#--.*?-->", lambda c: re.sub(r"[^\n]", " ", c.group(0)), text, flags=re.S))]
-    add_grouped(findings, "TD66", "WARN", hits, "?url without a charset: Lutece's FreeMarker configuration sets no url_escaping_charset, so the built-in throws and the page fails -> ?url('UTF-8')")
     pickers = {ident for ident, _ in picker_id_clashes(text)}
     for ident, line in looked_up_id_clashes(text):
         if ident not in pickers:
@@ -979,7 +976,7 @@ def check_common(text, findings, kind, know):
                 if re.search(r"(?<![\w.])%s\s*=\s*['\"]" % param, call):
                     add(findings, "TD68", "WARN", line_of(text, offset), "@%s %s= passed as a quoted string: the macro compares %s to a number, FreeMarker cannot compare a string with a number and the page fails -> %s=value?number, or a bare number" % (name, param, param, param))
     for expr, line in unescaped_js_strings(text):
-        add(findings, "TD63", "WARN", line, "${%s} inside a JS string without ?js_string: an apostrophe in the data ends the string, the script dies there and the value is injected -> ${%s?js_string}" % (expr, expr))
+        add(findings, "TD63", "WARN", line, "${%s} inside a JS string without ?js_string?no_esc: an apostrophe in the data ends the string, the script dies there and the value is injected -> ${%s?js_string?no_esc} (rules/freemarker-escaping.md)" % (expr, re.sub(r"\?(?:js_string|html)$", "", expr)))
     for name, line in conditional_selectors(text):
         add(findings, "TD43", "WARN", line, "the script looks up '%s' unconditionally while the template only emits it inside a condition: the lookup returns null and the whole script block dies there" % name)
     if know.source.startswith("assembled"):
