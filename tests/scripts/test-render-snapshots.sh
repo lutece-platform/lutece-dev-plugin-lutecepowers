@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks render-snapshots.sh on a minimal core and artefact: references written by --update, a raw comparison that
-# sees escaping, the normalisations, accepted and refused differences, $markup, dskey and i18n, one template, --no-escape.
+# sees escaping, the normalisations, accepted and refused differences, $markup, dskey and i18n, one template,
+# --no-escape, a macro file declared with a leading slash, JavaScript escapes kept unless --loose-js.
 set -u
 . "$(dirname "$0")/../../tools/python.sh"
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -69,6 +70,18 @@ rm "$T/snap/accepted-diffs.txt"
 expect "--no-escape renders values as written" 1 "$(run --no-escape)"
 expect "\$markup is a plain string without escaping" yes "$(has "$T/snap/out/render/skin/plugins/demo/view.html" '<b>bold</b>')"
 expect "the hostile value is not escaped" yes "$(has "$T/snap/out/render/skin/plugins/demo/view@hostile.html" '<p><i>x</i> & q</p>')"
+
+printf '<plug-in><freemarker-macro-files><freemarker-auto-include>/skin/plugins/demo/macros/slash.html</freemarker-auto-include></freemarker-macro-files></plug-in>\n' > "$T/art/webapp/WEB-INF/plugins/slash.xml"
+printf '<#macro slashBadge><span class="slash">slash</span></#macro>\n' > "$T/art/webapp/WEB-INF/templates/skin/plugins/demo/macros/slash.html"
+J="$T/art/webapp/WEB-INF/templates/skin/plugins/demo/js.html"
+printf '<@slashBadge/><script>var t = '"'"'${text?no_esc}'"'"';</script>\n' > "$J"
+printf '{"text": "it'"'"'s \\"q\\""}\n' > "$M/js.html.json"
+expect "update writes the case of a template using a slash-declared macro" 0 "$(run --update "$J")"
+expect "a macro file declared with a leading slash is auto-included" yes "$(has "$R/js.html" '<span class="slash">slash</span>')"
+sed -i 's/${text?no_esc}/${text?js_string?no_esc}/' "$J"
+expect "a ?js_string change is a difference" 1 "$(run "$J")"
+expect "the diff keeps the JavaScript escapes" yes "$(has "$T/snap/out/diffs/skin/plugins/demo/js.html.diff" "+<script>var t = 'it\\'s \\\"q\\\"';</script>")"
+expect "--loose-js drops them" 0 "$(run --loose-js "$J")"
 
 printf '{"token": "x"}\n' > "$M/view.html.json"
 run > /dev/null

@@ -51,6 +51,11 @@ def find_core(root):
     return os.path.expanduser("~/.lutece-references/lutece-core/webapp/WEB-INF/templates")
 
 
+def root_based(path):
+    """A template path without its leading slashes, as the FreeMarker template loader reads it."""
+    return path.lstrip("/")
+
+
 def descriptors(core, templates):
     """The auto-includes and auto-imports in the order the core registers them: core.xml, plugin descriptors, commons."""
     files = [os.path.join(core, "../conf/core.xml")] + sorted(glob.glob(os.path.join(core, "../plugins/*.xml")))
@@ -62,11 +67,11 @@ def descriptors(core, templates):
             continue
         seen.add(real)
         text = open(real, encoding="utf-8", errors="replace").read()
-        includes += re.findall(r"<freemarker-(?:macro-file|auto-include)>\s*([^<\s]+)\s*<", text)
+        includes += [root_based(p) for p in re.findall(r"<freemarker-(?:macro-file|auto-include)>\s*([^<\s]+)\s*<", text)]
         for block in re.findall(r"<freemarker-auto-import>(.*?)</freemarker-auto-import>", text, re.S):
             ns, path = re.search(r"<namespace>\s*([^<\s]+)", block), re.search(r"<file-path>\s*([^<\s]+)", block)
             if ns and path:
-                imports.append("%s=%s" % (ns.group(1), path.group(1)))
+                imports.append("%s=%s" % (ns.group(1), root_based(path.group(1))))
     exists = lambda p: os.path.isfile(os.path.join(templates, p)) or os.path.isfile(os.path.join(core, p))
     ordered = []
     for p in includes + COMMONS:
@@ -191,9 +196,14 @@ def sort_attributes(text):
     return TAG.sub(tag, text)
 
 
-def canonical(text):
-    """The rendering with its insignificant differences removed; entities are kept as written."""
-    text = text.replace('\\"', '"').replace("\\'", "'").replace("\\/", "/").replace("`", "'")
+def canonical(text, loose_js=False):
+    """The rendering with its insignificant differences removed; entities and JavaScript escapes are kept as written.
+
+    loose_js drops the \\" \\' \\/ escapes and reads a backtick as a quote, as the lutece-core comparators do: a ?js_string
+    change is then invisible.
+    """
+    if loose_js:
+        text = text.replace('\\"', '"').replace("\\'", "'").replace("\\/", "/").replace("`", "'")
     text = re.sub(r"\d{8,}", "N", text)
     text = re.sub(r"\s+", " ", text)
     text = sort_attributes(text)
@@ -219,9 +229,9 @@ def accepted(snap):
     return rules
 
 
-def compare(case, ref, cur, rules, diffs):
+def compare(case, ref, cur, rules, diffs, loose_js=False):
     """SAME, ACCEPTED or DIFF for a case; writes the diff of a differing case under diffs/."""
-    a, b = canonical(ref), canonical(cur)
+    a, b = canonical(ref, loose_js), canonical(cur, loose_js)
     if a == b:
         return "SAME"
     lines = list(difflib.unified_diff(a.replace("><", ">\n<").split("\n"), b.replace("><", ">\n<").split("\n"),
@@ -323,6 +333,7 @@ def main():
     p.add_argument("--locale", default="fr")
     p.add_argument("--vnu", action="store_true")
     p.add_argument("--out")
+    p.add_argument("--loose-js", action="store_true")
     args = p.parse_args()
     templates = os.path.abspath(os.path.join(args.artefact, "webapp/WEB-INF/templates"))
     core = os.path.abspath(args.core or find_core(args.artefact))
@@ -357,7 +368,8 @@ def main():
         elif not os.path.isfile(ref):
             state = "NOREF"
         else:
-            state = compare(case, open(ref, encoding="utf-8").read(), renderings[case], rules, os.path.join(args.out, "diffs"))
+            state = compare(case, open(ref, encoding="utf-8").read(), renderings[case], rules, os.path.join(args.out, "diffs"),
+                            args.loose_js)
         failed |= state == "DIFF"
         counts[state] = counts.get(state, 0) + 1
         cold, warm, status, missing = timings[case]
