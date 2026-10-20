@@ -9,15 +9,21 @@ attributes, or a `params=var` that names an `<#assign>`/`<#local>` capture or st
 markup and string concatenations are refused: the call is left as it is and reported with a suggestion.
 `params=params` and variables built elsewhere are left and reported as INFO. Text outside a converted call is never
 touched; line endings are kept; a second run changes nothing. The allow list is the one of lutece-core's
-HtmlAttributesMethod (NAMES_ALLOWED, NAME_ARIA, NAME_DATA, DATA_REFUSED; commit 16971d50b of LUT-33387).
+HtmlAttributesMethod (NAMES_ALLOWED, NAME_ARIA, NAME_DATA, DATA_REFUSED; commit f975d5f4d of LUT-33387).
 `--check-guards` also reports what the core guard test (FreeMarkerAutoEscapeTest, EVENT_HANDLER and JAVASCRIPT_URL)
 would refuse once FreeMarker comments and `<#if>`/`<#elseif>` tags are removed.
 
-    params_codemod.py [--dry-run | --apply] [--apply-style-classes] [--check-guards] [--json] [--macros DIR]... PATH...
+    params_codemod.py [--dry-run | --apply] [--apply-style-classes] [--check-guards] [--json] [--macros DIR]...
+                      [--exclude GLOB]... PATH...
+
+Expressions that only combine maps (`params + {…}`, `c?then({…}, {})`, `(p!{}) + {…}`) are valid and reported as
+INFO. Sub-parameters a macro declares as maps (`titleParams={}`) get the same conversion at the call, without moves.
+`addons` and `tab`, macro options and no HTML attribute, are removed with a WARN.
 """
 import bisect
 import argparse
 import difflib
+import fnmatch
 import html
 import json
 import os
@@ -30,8 +36,13 @@ ALLOWED = {
     "placeholder", "pattern", "required", "readonly", "disabled", "multiple", "min", "max", "step", "minlength",
     "maxlength", "size", "list", "accept", "accept-charset", "enctype", "method", "novalidate", "formnovalidate",
     "target", "rel", "download", "alt", "width", "height", "loading", "decoding", "colspan", "rowspan", "scope",
-    "headers", "form", "open", "wrap", "rows", "cols", "selected", "checked",
+    "headers", "form", "open", "wrap", "rows", "cols", "selected", "checked", "alpha", "colorspace", "datetime",
+    "contenteditable",
 }
+MISPLACED_OPTIONS = {"addons", "tab"}
+ALTERNATES = {"title": "tooltip"}
+NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?$")
+SUB_PARAMS = re.compile(r"[A-Za-z_][A-Za-z0-9_]*Params$|additionalParameters$")
 NAME_SYNTAX = re.compile(r"[A-Za-z_][-A-Za-z0-9_.]*$")
 ARIA = re.compile(r"aria-[a-z]+$")
 DATA = re.compile(r"data-[a-z0-9]+(-[a-z0-9]+)*$")
@@ -69,6 +80,7 @@ SUGGEST = {
     "raw-string": "write a normal string or a map",
     "no-class-param": "the macro has no class parameter; add the classes another way",
     "conditional": "the attributes are set under a condition or after the call; write the map with conditional values",
+    "duplicate-param": "duplicate of a macro parameter: keep one, the macro writes this attribute itself",
 }
 BLOCKS = {"if", "list", "items", "switch", "attempt", "compress", "escape", "noescape", "autoesc", "noautoesc",
           "outputformat", "macro", "function"}
@@ -404,7 +416,7 @@ def split_args(t, start, end):
 
 
 def macro_params(header):
-    """{lower name: (name, kind)} for a `<#macro name …>` header; kind is bool, str or other."""
+    """{lower name: (name, kind)} for a `<#macro name …>` header; kind is bool, str, num, map or other."""
     m = MACRO_DEF.match(header)
     body = header[m.end():]
     args = split_args(" " + body, 0, len(body) + 1)
@@ -414,7 +426,8 @@ def macro_params(header):
         out[name.lower()] = (name, "str")
     for a in args:
         v = (" " + body)[a["vstart"]:a["vend"]].strip()
-        kind = "bool" if v in ("true", "false") else "str" if v[:1] in "\"'" else "other"
+        kind = ("bool" if v in ("true", "false") else "str" if v[:1] in "\"'" else "num" if NUMBER.match(v)
+                else "map" if v.startswith("{") else "other")
         out[a["name"].lower()] = (a["name"], kind)
     return out
 
@@ -467,8 +480,8 @@ def dedicated(idx, macro, path):
     return {k: chosen[0][1][k] for k in keys if k not in ("params", "attrs", "deprecated")}
 
 
-def list_templates(paths):
-    """Every .html and .ftl file under the given files and directories, sorted."""
+def list_templates(paths, excludes=()):
+    """Every .html and .ftl file under the given files and directories, sorted, minus the excluded globs."""
     out = []
     for p in paths:
         if os.path.isfile(p):
@@ -476,7 +489,7 @@ def list_templates(paths):
             continue
         for root, _, files in os.walk(p):
             out.extend(os.path.join(root, f) for f in files if f.endswith((".html", ".ftl")))
-    return sorted(set(out))
+    return sorted(f for f in set(out) if not any(fnmatch.fnmatch(f.replace(os.sep, "/"), g) for g in excludes))
 
 
 def macro_spans(t):
@@ -530,8 +543,8 @@ def stack_at(t, pos):
     return [tuple(x) for x in stack]
 
 
-def resolve_var(t, var, pos, spans):
-    """('capture'|'string'|'expression', start, end, content) for var in the scope of pos, or a kind string."""
+def scoped_defs(t, var, pos, spans):
+    """The definitions of var in the scope of pos, or parameter or external."""
     inside = [s for s in spans if s[0] <= pos < s[1]]
     defs = definitions(t, var)
     if inside:
@@ -545,6 +558,17 @@ def resolve_var(t, var, pos, spans):
         defs = [d for d in defs if not any(x[0] <= d[1] < x[1] for x in spans)]
     if not defs:
         return "external"
+    return defs
+
+
+def resolve_var(t, var, pos, spans):
+    """('capture'|'string'|'expression', start, end, content) for var in the scope of pos, or a kind string."""
+    defs = scoped_defs(t, var, pos, spans)
+    if isinstance(defs, str):
+        return defs
+    inside = [s for s in spans if s[0] <= pos < s[1]]
+    if all(d[0] == "expression" and is_map_expr(d[3]) for d in defs):
+        return "map"
     if len(defs) > 1:
         return "assigned-twice"
     d = defs[0]
@@ -569,8 +593,65 @@ def literal_entries(value):
     return parse_attrs(fm_unescape(value[1:k - 1]))
 
 
+def top_level(v, chars):
+    """[(index, char)] of the given characters found in v outside strings and brackets."""
+    out = []
+    depth = 0
+    i = 0
+    while i < len(v):
+        c = v[i]
+        if c in "\"'":
+            k = skip_string(v, i)
+            if k < 0:
+                return out
+            i = k
+            continue
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif depth == 0 and c in chars:
+            out.append((i, c))
+        i += 1
+    return out
+
+
+def map_operand(p):
+    """map, var or None for one operand of a `+` expression."""
+    p = p.strip()
+    if p.startswith("(") and match_close(p, 1, ")") == len(p) - 1:
+        inner = p[1:-1].strip()
+        return "map" if is_map_expr(inner) else "var" if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*!?", inner) else None
+    if p.startswith("{") and match_close(p, 1, "}") == len(p) - 1:
+        return "map"
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*\s*!\s*\{\s*\}", p):
+        return "map"
+    m = re.search(r"\?then\s*\(", p)
+    if m and p.endswith(")") and match_close(p, m.end(), ")") == len(p) - 1:
+        cuts = [i for i, _ in top_level(p[m.end():-1], ",")]
+        if len(cuts) == 1:
+            body = p[m.end():-1]
+            if all(is_map_expr(x) for x in (body[:cuts[0]], body[cuts[0] + 1:])):
+                return "map"
+        return None
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*!?", p):
+        return "var"
+    return None
+
+
+def is_map_expr(v):
+    """True when v only combines maps: literals, `?then` of maps, `x!{}`, `+` between maps and variables."""
+    v = v.strip()
+    if not v:
+        return False
+    cuts = [i for i, _ in top_level(v, "+")]
+    bounds = [-1] + cuts + [len(v)]
+    kinds = [map_operand(v[bounds[k] + 1:bounds[k + 1]]) for k in range(len(bounds) - 1)]
+    return None not in kinds and "map" in kinds
+
+
 def value_kind(value):
-    """map, string, var or expression for an argument value."""
+    """map, string, var, passed, map-expr or expression for an argument value."""
     if value.startswith("{") and match_close(value, 1, "}") == len(value) - 1:
         return "map"
     if value[:1] in "\"'" or (value[:1] == "r" and value[1:2] in "\"'"):
@@ -579,6 +660,8 @@ def value_kind(value):
         return "var"
     if VAR_LIKE.match(value):
         return "passed"
+    if is_map_expr(value):
+        return "map-expr"
     return "expression"
 
 
@@ -618,6 +701,9 @@ def classify(entries, macro_args, call_args, apply_style):
             refusals.append(Refusal("duplicate-key", e["name"]))
             continue
         seen.add(low)
+        if low in MISPLACED_OPTIONS:
+            warns.append(e["name"] + ": macro option misplaced in params, not an HTML attribute, removed")
+            continue
         if low.startswith("on"):
             refusals.append(Refusal("event-handler", e["name"], handler_suggestion(low, e)))
             continue
@@ -663,9 +749,12 @@ def classify(entries, macro_args, call_args, apply_style):
         if macro_args and low in macro_args:
             pname, kind = macro_args[low]
             if pname.lower() in call_args:
-                warns.append("duplicate " + e["name"] + ": the macro sets it too; htmlAttributes refuses a params key "
-                             "the macro writes, keep one")
-                kept.append(e)
+                alt = ALTERNATES.get(low)
+                if alt and alt in macro_args and alt not in call_args:
+                    sug = "use " + macro_args[alt][0] + "=… for the attribute, or keep one"
+                else:
+                    sug = SUGGEST["duplicate-param"]
+                refusals.append(Refusal("duplicate-param", e["name"], sug))
                 continue
             expr = e["expr"]
             if kind == "bool":
@@ -675,7 +764,14 @@ def classify(entries, macro_args, call_args, apply_style):
                     warns.append(e["name"] + ": dynamic value for a boolean parameter, kept in params")
                     kept.append(e)
                     continue
-            elif kind == "str" and e["boolean"]:
+            elif kind == "num":
+                text = (e["static"] if e["static"] is not None else e["expr"]).strip()
+                if not NUMBER.match(text):
+                    warns.append(e["name"] + ": not a number for the numeric parameter " + pname + ", kept in params")
+                    kept.append(e)
+                    continue
+                expr = text
+            elif kind == "map" or kind == "str" and e["boolean"]:
                 kept.append(e)
                 continue
             moved.append((pname, expr))
@@ -735,6 +831,82 @@ def line_of(t, pos):
     return t.count("\n", 0, pos) + 1
 
 
+def expression_reason(v):
+    """The refusal code of an argument value that is neither a map nor a string of attributes."""
+    return "no-esc" if "?no_esc" in v.replace(" ", "") else "concatenation" if "+" in v else "expression"
+
+
+def rewrite_defs(t, var, pos, spans):
+    """[(start, end, text)] that turn every assignment of var into a map, or None when var is read another way."""
+    defs = scoped_defs(t, var, pos, spans)
+    if isinstance(defs, str):
+        return None
+    for m in re.finditer(r"(?<![\w.$\"'-])" + re.escape(var) + r"(?![\w-])(?!\s*=(?!=))", t):
+        if any(d[1] <= m.start() < d[2] for d in defs):
+            continue
+        if not re.search(r"(?<![\w.])(?:params|[A-Za-z_][A-Za-z0-9_]*Params|additionalParameters)\s*=\s*$",
+                         t[max(0, m.start() - 80):m.start()]):
+            return None
+    out = []
+    for kind, ds, de, content in defs:
+        directive = re.match(r"<#(assign|local|global)", t[ds:]).group(1)
+        if kind == "expression":
+            if content.strip() in ("''", '""'):
+                entries = []
+            elif is_map_expr(content):
+                continue
+            else:
+                return None
+        elif kind == "string":
+            e = tag_end(t, ds + 2)
+            if len(split_args(t, ds + 2 + len(directive), e)) != 1:
+                return None
+            entries = literal_entries(content)
+        else:
+            try:
+                entries = parse_attrs(content)
+            except Refusal as err:
+                err.name = var if err.name == "-" else err.name
+                raise
+        kept, _, _, _ = classify(entries, None, set(), False)
+        out.append((ds, de, "<#" + directive + " " + var + " = " + render_map(kept) + " />"))
+    return out
+
+
+def value_entries(t, v, pos, spans):
+    """('info', reason) or ('entries', entries, capture, is_map) for an attributes value; Refusal when unreadable."""
+    k = value_kind(v)
+    if k == "map":
+        return "entries", parse_hash(v), None, True
+    if k == "string":
+        return "entries", literal_entries(v), None, False
+    if k == "passed":
+        return "info", "passed through"
+    if k == "map-expr":
+        return "info", "is a map expression"
+    if k != "var":
+        raise Refusal(expression_reason(v))
+    r = resolve_var(t, v, pos, spans)
+    if r in ("assigned-twice", "conditional"):
+        rewritten = rewrite_defs(t, v, pos, spans)
+        if rewritten is None:
+            raise Refusal(r, v)
+        return "defs", rewritten
+    if r == "map":
+        return "info", "is a map"
+    if isinstance(r, str):
+        return "info", "passed through" if v == "params" or r == "parameter" else "built elsewhere"
+    kind, ds, de, content = r
+    if kind == "expression":
+        raise Refusal(expression_reason(content), v)
+    try:
+        found = parse_attrs(content) if kind == "capture" else literal_entries(content)
+    except Refusal as err:
+        err.name = v if err.name == "-" else err.name
+        raise
+    return "entries", found, (v, ds, de), False
+
+
 def process_call(t, m, path, idx, spans, opts):
     """(record, edits, capture use) for one macro call, or None when it carries neither params nor attrs."""
     macro = m.group(1)
@@ -756,43 +928,31 @@ def process_call(t, m, path, idx, spans, opts):
         if a:
             av = t[a["vstart"]:a["vend"]]
             k = value_kind(av)
-            if k in ("var", "passed"):
-                rec.update(status="info", reason="attrs=" + av + " passed through")
+            if k == "map-expr" and not p:
+                edits = [(a["start"], a["start"] + len("attrs"), "params")]
+                after = apply_edits(t, edits)[m.start():]
+                rec.update(status="converted", moved=[], after=after[:tag_end(after, len(m.group(0))) + 1])
+                return rec, edits, None
+            if k in ("var", "passed", "map-expr"):
+                rec.update(status="info", reason="attrs=" + av + (" is a map expression" if k == "map-expr"
+                                                                  else " passed through"))
                 return rec, [], None
             if k != "map":
-                raise Refusal("no-esc" if "?no_esc" in av else "concatenation" if "+" in av else "expression")
+                raise Refusal(expression_reason(av))
             entries += parse_hash(av)
         if p:
             pv = t[p["vstart"]:p["vend"]]
-            k = value_kind(pv)
-            if k == "map":
-                entries = parse_hash(pv) + entries
-                only_map = not a
-            elif k == "string":
-                entries = literal_entries(pv) + entries
-            elif k == "passed":
-                rec.update(status="info", reason="params=" + pv + " passed through")
+            got = value_entries(t, pv, m.start(), spans)
+            if got[0] == "defs":
+                rec.update(status="converted", moved=[], reason="assignments of " + pv + " rewritten as maps",
+                           after=rec["before"])
+                return rec, got[1], None
+            if got[0] == "info":
+                rec.update(status="info", reason="params=" + pv + " " + got[1])
                 return rec, [], None
-            elif k == "var":
-                r = resolve_var(t, pv, m.start(), spans)
-                if r in ("assigned-twice", "conditional"):
-                    raise Refusal(r, pv)
-                if isinstance(r, str):
-                    why = "passed through" if pv == "params" or r == "parameter" else "built elsewhere"
-                    rec.update(status="info", reason="params=" + pv + " " + why)
-                    return rec, [], None
-                kind, ds, de, content = r
-                if kind == "expression":
-                    raise Refusal("no-esc" if "?no_esc" in content else
-                                  "concatenation" if "+" in content else "expression", pv)
-                try:
-                    entries = (parse_attrs(content) if kind == "capture" else literal_entries(content)) + entries
-                except Refusal as r:
-                    r.name = pv if r.name == "-" else r.name
-                    raise
-                capture = (pv, ds, de)
-            else:
-                raise Refusal("no-esc" if "?no_esc" in pv else "concatenation" if "+" in pv else "expression")
+            _, found, capture, is_map = got
+            entries = found + entries
+            only_map = is_map and not a
         macro_args = dedicated(idx, macro, path)
         call_args = {x["name"].lower() for x in args}
         kept, moved, classes, warns = classify(entries, macro_args, call_args, opts.apply_style_classes)
@@ -805,7 +965,7 @@ def process_call(t, m, path, idx, spans, opts):
         return rec, [], None
     if warns:
         rec["warnings"] = warns
-    if only_map and not moved and not classes:
+    if only_map and not moved and not classes and len(kept) == len(entries):
         rec["status"] = "ok"
         return rec, [], None
     edits = []
@@ -829,6 +989,50 @@ def process_call(t, m, path, idx, spans, opts):
     rec["after"] = rec["after"][:tag_end(rec["after"], len(m.group(0))) + 1]
     use = (capture[0], capture[1], capture[2], p["vstart"], p["vend"]) if capture else None
     return rec, edits, use
+
+
+def process_subparams(t, m, path, idx, spans, opts):
+    """[(record, edits, capture use)] for the sub-parameters (`titleParams`…) a macro declares as maps."""
+    macro_args = dedicated(idx, m.group(1), path) or {}
+    end = tag_end(t, m.end())
+    if end < 0:
+        return []
+    out = []
+    for a in split_args(t, m.end(), end):
+        decl = macro_args.get(a["name"].lower())
+        if not SUB_PARAMS.match(a["name"]) or not decl or decl[1] != "map":
+            continue
+        v = t[a["vstart"]:a["vend"]]
+        rec = {"file": path, "line": line_of(t, m.start()), "macro": m.group(1), "arg": a["name"], "status": "",
+               "before": t[m.start():end + 1]}
+        try:
+            got = value_entries(t, v, m.start(), spans)
+            if got[0] == "defs":
+                rec.update(status="converted", moved=[], reason="assignments of " + v + " rewritten as maps",
+                           after=rec["before"])
+                out.append((rec, got[1], None))
+                continue
+            if got[0] == "info" or got[3]:
+                continue
+            _, entries, capture, _ = got
+            kept, _, _, warns = classify(entries, None, set(), False)
+        except Refusal as r:
+            rec.update(status="refused", refusals=[{"code": r.code, "name": r.name, "suggestion": r.suggestion}])
+            out.append((rec, [], None))
+            continue
+        except MultiRefusal as mr:
+            rec.update(status="refused", refusals=[{"code": r.code, "name": r.name, "suggestion": r.suggestion}
+                                                   for r in mr.items])
+            out.append((rec, [], None))
+            continue
+        if warns:
+            rec["warnings"] = warns
+        edits = [(a["vstart"], a["vend"], render_map(kept))]
+        after = apply_edits(t, edits)[m.start():]
+        rec.update(status="converted", moved=[], after=after[:tag_end(after, len(m.group(0))) + 1])
+        use = (capture[0], capture[1], capture[2], a["vstart"], a["vend"]) if capture else None
+        out.append((rec, edits, use))
+    return out
 
 
 def apply_edits(t, edits):
@@ -874,14 +1078,13 @@ def process_file(path, idx, opts):
     records, edits, uses = [], [], []
     for m in CALL.finditer(masked):
         r = process_call(masked, m, path, idx, spans, opts)
-        if not r:
-            continue
-        rec, ed, use = r
-        records.append(rec)
-        edits += ed
-        if use:
-            uses.append(use)
+        for rec, ed, use in ([r] if r else []) + process_subparams(masked, m, path, idx, spans, opts):
+            records.append(rec)
+            edits += ed
+            if use:
+                uses.append(use)
     edits += capture_removals(masked, uses)
+    edits = list({(e[0], e[1]): e for e in edits}.values())
     new = apply_edits(t, edits)
     return records, new, enc, new != t
 
@@ -927,7 +1130,7 @@ def summary(records):
 def print_report(records, files, changed, apply):
     """Prints one line per converted, refused or passed-through call, then the totals."""
     for r in records:
-        where = "%s:%d @%s" % (r["file"], r["line"], r["macro"])
+        where = "%s:%d @%s" % (r["file"], r["line"], r["macro"]) + (" " + r["arg"] if r.get("arg") else "")
         if r["status"] == "converted":
             mv = " [moved: " + ", ".join(r["moved"]) + "]" if r["moved"] else ""
             print("CONVERTED " + where + mv)
@@ -960,9 +1163,10 @@ def main(argv):
     ap.add_argument("--check-guards", action="store_true")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--macros", action="append", default=[])
+    ap.add_argument("--exclude", action="append", default=[])
     ap.add_argument("paths", nargs="+")
     opts = ap.parse_args(argv)
-    files = list_templates(opts.paths)
+    files = list_templates(opts.paths, opts.exclude)
     idx = index_macros(sorted(set(list_templates(opts.macros) + files)))
     records = []
     changed = 0
