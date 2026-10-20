@@ -8,7 +8,16 @@ import freemarker.template.TemplateBooleanModel;
 import freemarker.template.TemplateCollectionModel;
 import freemarker.template.TemplateDirectiveBody;
 import freemarker.template.TemplateDirectiveModel;
+import freemarker.core.CSSOutputFormat;
 import freemarker.core.Environment;
+import freemarker.core.HTMLOutputFormat;
+import freemarker.core.JSONOutputFormat;
+import freemarker.core.JavaScriptOutputFormat;
+import freemarker.cache.ConditionalTemplateConfigurationFactory;
+import freemarker.cache.FileExtensionMatcher;
+import freemarker.cache.FirstMatchTemplateConfigurationFactory;
+import freemarker.core.OutputFormat;
+import freemarker.core.TemplateConfiguration;
 import freemarker.template.TemplateExceptionHandler;
 import freemarker.template.TemplateHashModelEx;
 import freemarker.template.TemplateMethodModelEx;
@@ -140,6 +149,14 @@ public class Render
         return p;
     }
 
+    /** A template configuration giving a non-HTML template its own output format, as AbstractFreeMarkerTemplateService does. */
+    static TemplateConfiguration withOutputFormat( OutputFormat format )
+    {
+        TemplateConfiguration tc = new TemplateConfiguration( );
+        tc.setOutputFormat( format );
+        return tc;
+    }
+
     /** Entry point: core templates root, plugin templates root, output directory, then template paths relative to the plugin root. */
     public static void main( String[] args ) throws Exception
     {
@@ -148,6 +165,13 @@ public class Render
         TemplateLoader base = new MultiTemplateLoader( new TemplateLoader[] { new FileTemplateLoader( new File( plugin ) ), new FileTemplateLoader( new File( core ) ) } );
         cfg.setTemplateLoader( new NoThemeOverride( base ) );
         cfg.setNumberFormat( "0.######" );
+        cfg.setOutputFormat( HTMLOutputFormat.INSTANCE );
+        cfg.setAutoEscapingPolicy( Configuration.ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY );
+        cfg.setTemplateConfigurations( new FirstMatchTemplateConfigurationFactory(
+            new ConditionalTemplateConfigurationFactory( new FileExtensionMatcher( "js" ), withOutputFormat( JavaScriptOutputFormat.INSTANCE ) ),
+            new ConditionalTemplateConfigurationFactory( new FileExtensionMatcher( "json" ), withOutputFormat( JSONOutputFormat.INSTANCE ) ),
+            new ConditionalTemplateConfigurationFactory( new FileExtensionMatcher( "css" ), withOutputFormat( CSSOutputFormat.INSTANCE ) ) ).allowNoMatch( true ) );
+        cfg.setURLEscapingCharset( "UTF-8" );
         cfg.setTemplateExceptionHandler( TemplateExceptionHandler.RETHROW_HANDLER );
         cfg.setLogTemplateExceptions( false );
         for ( String include : new String[] { "commons_bs5_tabler.html", "commons_backport.html", "admin/util/calendar/macro_datetimepicker.html", "skin/themes/global_theme_commons.ftl" } )
