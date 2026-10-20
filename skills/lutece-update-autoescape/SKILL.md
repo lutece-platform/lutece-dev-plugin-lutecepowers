@@ -1,0 +1,141 @@
+---
+name: lutece-update-autoescape
+description: "Use when migrating a Lutece plugin, module or library to the always-on FreeMarker auto-escaping (LUT-33153): templates that use ?html, noautoesc or a params string, HTML built in Java that now prints as text, values written in scripts, FreeMarker models stored in the database, and the guard test that keeps the artifact migrated. One artifact at a time; the escaping contract is rules/freemarker-escaping.md. Triggers on 'auto-escaping', 'autoescape', 'auto-échappement', '?no_esc', '?html', 'HTML displayed as text', 'HTML affiché en texte', 'migrate escaping', 'migrer l'échappement', 'LUT-33153'."
+metadata:
+  summary: "Migrate a plugin to auto-escaping."
+---
+
+# Migrating an artifact to auto-escaping
+
+The supported core escapes every `${…}` of an HTML template and has no switch to turn it off: a template not migrated
+either fails to parse or shows HTML as text. One artifact (plugin, module, library) per run, in its own branch.
+
+What to write in each output context is `rules/freemarker-escaping.md`; the guard test and the render test are
+`rules/testing.md`. Read both first: this skill orders the work and names the tools, it does not restate the contract.
+
+Migrate a consumer before its producers: HTML a component returns as a `String` (a workflow task form, a captcha, a
+dashboard, an extender) is marked by the code that puts it in the model, so the consumer's fix covers every producer.
+
+`<templates>` below is the core templates directory the macros come from: the output of
+`bash ${LUTECEPOWERS_ROOT}/tools/ensure-exploded.sh .` (the assembled webapp), else
+`~/.lutece-references/lutece-core/webapp/WEB-INF/templates`.
+
+## 1. Inventory
+
+```bash
+mkdir -p target/autoescape
+bash ${LUTECEPOWERS_ROOT}/tools/lutece-check.sh .
+python3 ${LUTECEPOWERS_ROOT}/tools/autoescape/params_codemod.py --dry-run --check-guards --macros <templates> \
+    webapp/WEB-INF/templates > target/autoescape/params-dry-run.txt
+grep -rnE '\?(html|xhtml|xml|rtf|web_safe)\b|<#(noautoesc|outputformat|escape|noescape)\b|auto_esc' webapp src/sql
+grep -rnE 'getHtml\( *\)|getSiteLink|"[^"]*<(br|strong|a|ul|li|p|span|div)\b' src/java
+```
+
+- `lutece-check.sh`: TM09 lists the templates that no longer parse (`?html` and its siblings stop the parse), TD63 the
+  values written in a JavaScript string. `--explain CODE` gives the fix of any code it prints.
+- The codemod dry run lists every macro call whose attributes are not yet a `params` map, and the GUARD lines: event
+  handlers and `javascript:` URLs the guard test refuses.
+- The last `grep` is a starting list of model values carrying HTML built in Java; follow each to its `model.put`.
+
+Write the inventory down (file, line, what, planned fix) before changing anything.
+
+## 2. Hand escaping
+
+- `${x?html}`, `?xhtml`, `?xml`, `?rtf`, `?web_safe` → `${x}`; in a `<script>` string, step 5.
+- `<#noautoesc>`, `<#outputformat>`, `<#escape>`, `<#noescape>`, `<#ftl … auto_esc=…>`: remove the directive. A value
+  inside it that carries HTML becomes a `HtmlMarkup` (step 4) or `richText()`, never a `?no_esc`.
+- An HTML entity inside a FreeMarker string literal is escaped once more when printed: write the character.
+  `href='Page.jsp?a=1&amp;b=2'` → `href='Page.jsp?a=1&b=2'`, `label='&#8722;'` → `label='−'`. The HTML text of the
+  template itself is not escaped and keeps its entities.
+- A block capture `<#assign x>…</#assign>` is markup: `x?trim`, `x == 'a'`, `x?js_string` fail at render time. Assign an
+  expression (`<#assign x = "…">`) or compare `x?markup_string`.
+
+## 3. `params` codemod
+
+```bash
+python3 ${LUTECEPOWERS_ROOT}/tools/autoescape/params_codemod.py --apply --macros <templates> webapp/WEB-INF/templates
+```
+
+- It turns `params='…'` strings, `attrs={…}` maps and `params=var` captures of the same file into one `params={…}` map,
+  and moves a key the macro declares (`target`, `tabIndex`, `disabled`, `class`…) to that argument. Line endings are
+  kept; a second run changes nothing. `--apply-style-classes` also turns the `style` declarations it knows into
+  Bootstrap classes.
+- Each `REFUSED` line leaves the call as it was: fix it by hand, reason by reason, with
+  [reference/codemod-refusals.md](reference/codemod-refusals.md). `INFO … built elsewhere` names a variable to rewrite
+  as a map where it is built. `WARN` lines are to read, not to ignore.
+- The GUARD lines and the event handlers written outside macro calls: `data-lutece-action`, `data-lutece-confirm`,
+  `data-lutece-fallback-src` or a listener in the plugin's JS file (`rules/freemarker-escaping.md`, behaviour without
+  JavaScript in the template).
+- Review `git diff`: the codemod reads FreeMarker, not the intent of the call.
+
+## 4. HTML built in Java
+
+For each value of the inventory that holds HTML, fix the code that puts it in the model, never the template:
+
+| The value | In Java | In the template |
+|---|---|---|
+| HTML the application renders (`template.getHtml( )`, a component's `getDisplay…` / `get…Html`, `MailService.getSiteLink`, a message with `<br>`) | `HtmlMarkup.of( strHtml )`, `HtmlMarkup.ofAll( list )` | `${x}` |
+| HTML entered by a user, shown as HTML | `HtmlMarkup.ofSanitized( strHtml )`, or nothing | `${x}`, or `${richText(x)}` |
+| A whole URL from data | nothing | `safeUrl(x)` |
+| A value escaped in Java or on input (`escapeHtml4`, `replace( "<", "&lt;" )`, WB11) | drop the escaping, validate the field | `${x}` |
+
+`HtmlMarkup` is `fr.paris.lutece.portal.service.template.HtmlMarkup`; markup is not `Serializable`, so it is created
+when the model is built, never kept in a session object. Each marked value gets a render test (`rules/testing.md`).
+
+## 5. Scripts
+
+- A value in a JavaScript string of a `<script>` element: `'${x?js_string?no_esc}'`; a number `${n?c}`. TD63 lists them.
+- `#i18n{key}` in a `<script>` is replaced after rendering, unescaped, and a French apostrophe ends the string: write
+  `'${i18n('key')?js_string?no_esc}'`.
+- A value inside a backtick template literal: `?js_string` escapes neither `` ` `` nor `${`; rewrite it as a quoted
+  string.
+- The plugin's JS files and inline scripts: data goes in through `textContent`, `value`, `setAttribute`
+  (`rules/freemarker-escaping.md`, JavaScript), never `innerHTML` or jQuery `.html( )`.
+- A `.js`, `.json` or `.css` template has its own output format: no HTML escaping there, no `?no_esc`.
+
+## 6. Models stored in the database
+
+A FreeMarker model kept in a table (notification messages, mail bodies, PDF models) and rendered with
+`AppTemplateService.getTemplateFromStringFtl` is parsed with the same configuration: a `?html` in it fails at run time,
+on the sites that already hold it.
+
+- Fix the default data of the `create_*`/`init_*` scripts.
+- Add an upgrade changeset (`rules/sql-liquibase.md`) that removes the hand escaping from the stored values, e.g.
+  `UPDATE <table> SET <column> = REPLACE( <column>, '?html', '' ) WHERE <column> LIKE '%?html%';`. A stored value whose
+  `?html` sits in a script needs `?js_string?no_esc` instead: list those, do not replace them blindly.
+- Say in the ticket that the script rewrites site data, and which tables.
+
+## 7. Guard test
+
+Copy the core guard test `FreeMarkerAutoEscapeTest` (lutece-core, `src/test/java/fr/paris/lutece/portal/service/template/`)
+as `<Plugin>TemplatesAutoEscapeTest` under the plugin's `src/test/java/…/web/`, every test method kept. Replace its
+`UNESCAPED_ALLOWED` with this artifact's own `?no_esc` values, one entry per reason, the reason written above it. An
+entry is a review item: prefer a `HtmlMarkup` in Java to a new one. The checks it must hold: `rules/testing.md`,
+escaping guard test.
+
+## 8. Proof
+
+```bash
+bash ${LUTECEPOWERS_ROOT}/tools/check-template-parse.sh .         # FMPARSE … errors=0
+bash ${LUTECEPOWERS_ROOT}/tools/render-template.sh .              # every template renders offline
+bash ${LUTECEPOWERS_ROOT}/tools/lutece-check.sh .                 # no TM09, no TD63
+python3 ${LUTECEPOWERS_ROOT}/tools/autoescape/params_codemod.py --check-guards --macros <templates> \
+    webapp/WEB-INF/templates | grep -E '^(PARAMS|GUARDS) '        # converted=0 refused=0, GUARDS 0
+```
+
+- Build and tests (`rules/testing.md`): the guard test and every render test pass, with
+  `portal.template.params.strict=true`.
+- In the rendered output (`.migration/render/`, or the pages), no `&lt;` where markup is expected and no tag where text
+  is expected.
+- When the project has an e2e bench, crawl the plugin's screens with the `lutece-e2e` skill.
+
+Report: the inventory, what each step changed, the whitelist entries with their reasons, the upgrade script, and what
+is left with its reason.
+
+## Not in this skill
+
+- Detecting XSS by output context in a template already migrated: the `lutece-template-xss` skill when installed,
+  otherwise the context table of `rules/freemarker-escaping.md`.
+- XSS regression tests beyond the guard test and one render test per marked value.
+- Converting raw HTML to the v8 macros: `lutece-update-template-bo`, `lutece-update-template-fo`.
+- Accessibility and rendering performance: separate work, separate commits.
