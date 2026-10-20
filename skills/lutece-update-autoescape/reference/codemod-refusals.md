@@ -18,6 +18,7 @@ the call as it was. One row per reason, with the fix to write by hand. The examp
 | `style`, suggestion `class … (--apply-style-classes)` | `<@span params='style="margin-top:1rem"' />` | `<@span class='mt-3' />`, or rerun with `--apply-style-classes` |
 | `style`, suggestion `theme or plugin CSS class for …` | `<@span params='style="width:12px"' />` | a class in the plugin's CSS file, written in `class=` |
 | `style-dynamic` | `<@span params='style="color:${c}"' />` | a class chosen from a fixed list (`class='text-${level}'` where `level` is validated in Java), or a macro argument that takes `cssUrl()` for an image |
+| `style`, suggestion `class … goes on another element than params` | `<@radioButton name='r' params='style="display:inline-block;"' />` with `--apply-style-classes`: the macro writes `class` on the input, `params` on the wrapper | the class parameter of the element the style was on: `labelClass='d-inline-block'` (the suggestion lists the macro's other class parameters) |
 | `no-class-param` | `<@span params='style="display:none"' />` on a macro without `class` (`--apply-style-classes`) | wrap it in an element that takes the class |
 | `not-allowed`, suggestion `did you mean …` | `<@span params='arai-hidden="true"' />` | `params={"aria-hidden": "true"}` |
 | `not-allowed`, macro option | `<@cCol params='displayControl="x"' />` | the macro argument of that name, after reading the macro's signature (`addons` and `tab` are removed by the codemod, WARN) |

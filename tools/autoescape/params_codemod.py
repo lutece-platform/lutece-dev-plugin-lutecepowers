@@ -452,8 +452,45 @@ def read_text(path):
         return raw.decode("latin-1"), "latin-1"
 
 
+PARAMS_WRITE = re.compile(r"htmlAttributes\([^)]*\bparams\b|(?<![\w.])params\s*=\s*params\b|\$\{\s*params\b")
+CLASS_USE = re.compile(r"(?:=\s*|\$\{\s*|\+\s*|\(\s*)class(?![\w-])")
+MARKUP_MASK = re.compile(r"</?[#@][^>]*>|\$\{[^}]*\}")
+
+
+def class_with_params(body):
+    """True when every element that receives params also gets the class argument, None without a params write."""
+    masked = MARKUP_MASK.sub(lambda x: " " * len(x.group(0)), body)
+    names = {"class"}
+    for _ in range(3):
+        for d in re.finditer(r"<#(?:local|assign)\s+([A-Za-z_]\w*)\s*(=[^>]*>|>(.*?)</#(?:local|assign)\s*>)", body, re.S):
+            if any(re.search(r"(?<![\w.-])" + re.escape(n) + r"(?![\w-])", d.group(2)) for n in names):
+                names.add(d.group(1))
+    use = re.compile(r"(?:=\s*|\$\{\s*|\+\s*|\(\s*)(?:" + "|".join(re.escape(n) for n in names) + r")(?![\w-])")
+    found = None
+    for m in PARAMS_WRITE.finditer(body):
+        pos = m.start()
+        call = None
+        for c in re.finditer(r"<@[A-Za-z_][\w.]*", body[:pos]):
+            e = tag_end(body, c.end())
+            if e >= pos:
+                call = (c.start(), e + 1)
+        if call and not (masked.rfind("<", 0, call[0]) > masked.rfind(">", 0, call[0])):
+            tag = body[call[0]:call[1]]
+        else:
+            at = call[0] if call else pos
+            start = masked.rfind("<", 0, at)
+            if start < 0 or masked.rfind(">", 0, at) > start:
+                continue
+            end = masked.find(">", at)
+            tag = body[start:end + 1 if end >= 0 else len(body)]
+        if not use.search(tag):
+            return False
+        found = True
+    return found
+
+
 def index_macros(paths):
-    """{macro name: [(path, params)]} for every `<#macro>` in the given files."""
+    """{macro name: [(path, params, class with params)]} for every `<#macro>` in the given files."""
     idx = {}
     for p in paths:
         t, _ = read_text(p)
@@ -462,22 +499,34 @@ def index_macros(paths):
             e = tag_end(t, m.end())
             if e < 0:
                 continue
-            idx.setdefault(m.group(1), []).append((p, macro_params(t[m.start():e])))
+            close = t.find("</#macro>", e)
+            body = t[e + 1:close if close >= 0 else len(t)]
+            idx.setdefault(m.group(1), []).append((p, macro_params(t[m.start():e]), class_with_params(body)))
     return idx
+
+
+def chosen_defs(idx, macro, path):
+    """The definitions of a macro that apply to a call in path: those of its scope (admin, skin), else all."""
+    defs = idx.get(macro.split(".")[-1]) or []
+    sc = scope_of(path)
+    return [d for d in defs if sc and scope_of(d[0]) == sc] or defs
 
 
 def dedicated(idx, macro, path):
     """{lower name: (name, kind)} the macro surely declares for a call in path, or None when it is unknown."""
-    defs = idx.get(macro.split(".")[-1])
-    if not defs:
+    chosen = chosen_defs(idx, macro, path)
+    if not chosen:
         return None
-    sc = scope_of(path)
-    same = [d for d in defs if sc and scope_of(d[0]) == sc]
-    chosen = same or defs
     keys = set(chosen[0][1])
-    for _, params in chosen[1:]:
-        keys &= set(params)
+    for d in chosen[1:]:
+        keys &= set(d[1])
     return {k: chosen[0][1][k] for k in keys if k not in ("params", "attrs", "deprecated")}
+
+
+def class_on_params(idx, macro, path):
+    """True when every definition writes its class argument on the element that receives params."""
+    chosen = chosen_defs(idx, macro, path)
+    return bool(chosen) and all(d[2] for d in chosen)
 
 
 def list_templates(paths, excludes=()):
@@ -691,7 +740,7 @@ def handler_suggestion(name, entry):
     return SUGGEST["event-handler"]
 
 
-def classify(entries, macro_args, call_args, apply_style):
+def classify(entries, macro_args, call_args, apply_style, class_same=True):
     """(kept entries, moved [(arg, expr)], extra classes, warnings) or Refusal for the first refused entry."""
     seen = set()
     kept, moved, classes, warns, refusals = [], [], [], [], []
@@ -718,6 +767,12 @@ def classify(entries, macro_args, call_args, apply_style):
             if apply_style and not missing and cls:
                 if macro_args is None or "class" not in macro_args:
                     refusals.append(Refusal("no-class-param", e["name"]))
+                elif not class_same:
+                    others = sorted(v[0] for k, v in macro_args.items() if k.endswith("class") and k != "class")
+                    refusals.append(Refusal("style", e["name"], "class " + " ".join(cls) + " goes on another element"
+                                            " than params: " + ("use " + " or ".join(others) + "='" + " ".join(cls)
+                                                                + "' if it styles that element" if others else
+                                                                "wrap the call in an element that takes the class")))
                 else:
                     classes.extend(cls)
                 continue
@@ -726,7 +781,7 @@ def classify(entries, macro_args, call_args, apply_style):
             refusals.append(Refusal("style", e["name"], "; ".join(hint) or SUGGEST["style"]))
             continue
         if low == "class":
-            if macro_args is not None and "class" in macro_args:
+            if macro_args is not None and "class" in macro_args and class_same:
                 if e["static"] is not None:
                     classes.append(e["static"])
                 else:
@@ -955,7 +1010,8 @@ def process_call(t, m, path, idx, spans, opts):
             only_map = is_map and not a
         macro_args = dedicated(idx, macro, path)
         call_args = {x["name"].lower() for x in args}
-        kept, moved, classes, warns = classify(entries, macro_args, call_args, opts.apply_style_classes)
+        kept, moved, classes, warns = classify(entries, macro_args, call_args, opts.apply_style_classes,
+                                               class_on_params(idx, macro, path))
     except Refusal as r:
         rec.update(status="refused", refusals=[{"code": r.code, "name": r.name, "suggestion": r.suggestion}])
         return rec, [], None

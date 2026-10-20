@@ -1,5 +1,5 @@
 <#macro button name='' id='' type='button' style='' class='' value='' title='' tooltip='' tabIndex='' disabled=false params={} deprecated...>
-<button type="${type}"><#nested></button>
+<button<@commonAttrs id=id class=class params=params /> type="${type}"><#nested></button>
 </#macro>
 <#macro aButton href='' target='' class='' title='' params={}>
 <a href="${href}"><#nested></a>
@@ -11,11 +11,17 @@
 <input name="${name}">
 </#macro>
 <#macro div class='' params={}>
-<div class="${class}"><#nested></div>
+<div<@commonAttrs class=class params=params />><#nested></div>
 </#macro>
 <#macro span params={}>
 <span><#nested></span>
 </#macro>
 <#macro box titleParams={} params={}>
 <div><h2<@commonAttrs params=titleParams />></h2><#nested></div>
+</#macro>
+<#macro radioButton name='' class='' labelClass='' params={}>
+<div class="form-check"${htmlAttributes(params)}><input class="form-check-input ${class}" type="radio" name="${name}"><label class="${labelClass}"></label></div>
+</#macro>
+<#macro checkBox name='' class='' params={}>
+<input type="checkbox" class="form-check-input ${class}" name="${name}"${htmlAttributes(params)}>
 </#macro>

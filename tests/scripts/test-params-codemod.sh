@@ -22,7 +22,7 @@ cd "$T" || exit 1
 python3 "$C" --macros macros in >/dev/null
 expect "dry run writes nothing" 0 "$(diff -r in "$F/in" >/dev/null; echo $?)"
 J=$(python3 "$C" --json --macros macros in)
-for r in event-handler:7 url:1 style:7 style-dynamic:1 not-allowed:2 dynamic-name:1 directive:1 markup:1 \
+for r in event-handler:7 url:1 style:9 style-dynamic:1 not-allowed:2 dynamic-name:1 directive:1 markup:1 \
          unclosed-quote:1 concatenation:3 no-esc:1 duplicate-key:1 conditional:1 duplicate-param:1 expression:0 \
          assigned-twice:0; do
     expect "refusal ${r%%:*}" "${r##*:}" "$(echo "$J" | reason "${r%%:*}")"
@@ -66,6 +66,7 @@ expect "second run writes nothing" "files-written=0" "$(python3 "$C" --apply --m
 expect "second run leaves the files equal" 0 "$(diff -r in/admin "$F/expected/admin" >/dev/null; echo $?)"
 
 cp "$F/in/admin/style.html" in/admin/style.html
+expect "a class written on another element than params is refused" 1 "$(python3 "$C" --apply-style-classes --macros macros in/admin/style.html | grep -c "@radioButton style: style -> class d-inline-block goes on another element than params: use labelClass='d-inline-block'")"
 python3 "$C" --apply --apply-style-classes --macros macros in/admin/style.html >/dev/null
 expect "apply-style-classes: mapped styles become classes" 0 "$(diff in/admin/style.html "$F/expected/style-classes.html" >/dev/null; echo $?)"
 
