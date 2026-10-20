@@ -90,6 +90,7 @@ For each value of the inventory that holds HTML, fix the code that puts it in th
 | HTML entered by a user, shown as HTML | `HtmlMarkup.ofSanitized( strHtml )`, or nothing | `${x}`, or `${richText(x)}` |
 | A whole URL from data | nothing | `safeUrl(x)` |
 | A value escaped in Java or on input (`escapeHtml4`, `replace( "<", "&lt;" )`, WB11) | drop the escaping, validate the field | `${x}` |
+| An HTML argument of an admin or site message (`getMessageUrl`, `setMessage`), such as a list built with `<br>` or `getFormattedList` | `MessageHtml.of( strHtml )`; `MessageHtml cause = AdminMessageService.getFormattedList( … )` | — |
 
 `HtmlMarkup` is `fr.paris.lutece.portal.service.template.HtmlMarkup`; markup is not `Serializable`, so it is created
 when the model is built, never kept in a session object. Each marked value gets a render test (`rules/testing.md`).
