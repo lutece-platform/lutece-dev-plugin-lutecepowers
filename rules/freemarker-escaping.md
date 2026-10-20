@@ -98,10 +98,10 @@ The macros write their attributes with the core function `htmlAttributes( macroA
 
 - `params` is a map: `params={ "aria-label": label, "data-id": item.id }`. A string or a markup `params` is a render
   error; an empty string writes nothing. `attrs` is not used: everything goes in `params`.
-- Names are literals of the template, never data. Accepted: `class` (added to the classes of the macro), `aria-*`,
-  `data-*` except `data-bs-sanitize` and `data-bs-allow-list`, and the HTML names of `NAMES_ALLOWED` in
-  `HtmlAttributesMethod`. Event handlers, URL attributes (`href`, `src`, `action`, `formaction`…) and `style` are not
-  in it.
+- Names are literals of the template, never data. Accepted: `aria-*`, `data-*` except `data-bs-sanitize` and
+  `data-bs-allow-list`, and the HTML names of `NAMES_ALLOWED` in `HtmlAttributesMethod`. Event handlers, URL
+  attributes (`href`, `src`, `action`, `formaction`…), `style` and `class` are not in it: a class goes to the class
+  parameter of the macro (`class`, `classExtra`, `labelClass`…), never in `params`.
 - A name the macro writes itself is refused: use the macro parameter (`title`, `name`, `href`, `action`…), with
   `safeUrl()` for a URL from data; a class for the look, `cssUrl()` in a dedicated parameter for a dynamic image.
 - Every value is escaped, markup included. `true` writes the attribute alone, `false` writes nothing.
