@@ -36,6 +36,7 @@ bash tests/scripts/test-template-rules.sh
 bash tests/scripts/test-params-codemod.sh
 bash tests/scripts/test-macro-defs.sh
 bash tests/scripts/test-render-snapshots.sh
+bash tests/scripts/test-autoescape-scanners.sh
 bash tests/scripts/test-checkup.sh
 bash tests/scripts/test-bundles.sh
 bash tests/scripts/test-fix-i18n-bundles.sh

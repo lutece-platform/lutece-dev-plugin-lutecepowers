@@ -1,55 +1,68 @@
 #!/usr/bin/env python3
-"""
-LUT-33153 — replaces the HTML entities written inside FreeMarker string literals by the characters
-they stand for.
+"""Lists, and with --apply rewrites, the HTML entities written inside FreeMarker string literals.
 
-With HTML auto-escaping, a value printed by ${...} is escaped: a literal 'a&amp;b' passed to a macro
-comes out as a&amp;amp;b, and the browser shows "&amp;" (a broken link, a visible "&#8722;"). The
-literal must hold the character itself; the escaping writes the entity.
+Ported from lutece-core `tools/autoescape/entities-in-literals.py` (branch LUT-33387-macro-design, commit ea6757767).
 
-    href='Page.jsp?a=1&amp;b=2'   ->   href='Page.jsp?a=1&b=2'
-    label='&#8722;'               ->   label='−'
+A value printed by ${…} is escaped: a literal 'a&amp;b' passed to a macro comes out as a&amp;amp;b and the browser
+shows "&amp;". The literal holds the character, the escaping writes the entity.
 
-Only the literals inside FreeMarker tags (<#...>, <@...>) are rewritten. A literal holding a tag or
-a directive is skipped: it is a template fragment, not a value.
+    entity-literal  an entity in a literal of a FreeMarker tag: --apply writes the character
+                    href='Page.jsp?a=1&amp;b=2' -> href='Page.jsp?a=1&b=2', label='&#8722;' -> label='−'
 
-Usage: entities_in_literals.py <templates-dir>... [--apply]
+Left alone: literals outside FreeMarker tags (the HTML text of the template keeps its entities), literals holding a
+tag or a directive (template fragments), and literals whose decoded text would hold their own quote.
+
+    entities_in_literals.py [--apply] [--json] [--exclude GLOB]... PATH...
 """
 import html
-import os
 import re
 import sys
 
-APPLY = '--apply' in sys.argv
-ROOTS = [a for a in sys.argv[1:] if not a.startswith('--')]
+from ftl_scan import FTL_TAG, Report, apply_edits, files, line_of, masked, parse_args, read, write
 
-TAG = re.compile(r"""<[#@](?:[^>'"]|'[^']*'|"[^"]*")*>""")
-LITERAL = re.compile(r"""'([^'\\]*)'|"([^"\\]*)\"""")
-ENTITY = re.compile(r'&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);')
+LITERAL = re.compile(r"'([^'\\]*)'|\"([^\"\\]*)\"")
+ENTITY = re.compile(r"&(#\d+|#x[0-9a-fA-F]+|[a-zA-Z]+);")
 
-count = 0
-for root_dir in ROOTS:
-    for root, _, files in os.walk(root_dir):
-        for f in sorted(files):
-            if not f.endswith(('.ftl', '.html')):
+
+def decoded(text, quote):
+    """text with its entities decoded, or None when it is left alone."""
+    if not ENTITY.search(text) or re.search(r"<[#@/a-zA-Z]", text):
+        return None
+    out = ENTITY.sub(lambda e: html.unescape(e.group(0)), text)
+    return None if quote in out else out
+
+
+def scan_file(report, path, apply):
+    """Findings of one template; returns True when --apply rewrote it."""
+    src = read(path)
+    edits = []
+    for tag in FTL_TAG.finditer(masked(src)):
+        for lit in LITERAL.finditer(tag.group(0)):
+            quote = "'" if lit.group(1) is not None else '"'
+            text = lit.group(1) if lit.group(1) is not None else lit.group(2)
+            new = decoded(text, quote)
+            if new is None:
                 continue
-            path = os.path.join(root, f)
-            src = open(path, encoding='utf-8', newline='').read()
+            start = tag.start() + lit.start()
+            found = sorted(set(e.group(0) for e in ENTITY.finditer(text)))
+            report.add(path, line_of(src, start), "entity-literal", "%s in %s%s%s: write the character" % (
+                " ".join(found), quote, text[:70], quote))
+            edits.append((start, tag.start() + lit.end(), quote + new + quote))
+    if apply and edits:
+        write(path, apply_edits(src, edits))
+        return True
+    return False
 
-            def literal(m):
-                global count
-                text = m.group(1) if m.group(1) is not None else m.group(2)
-                quote = "'" if m.group(1) is not None else '"'
-                if not ENTITY.search(text) or re.search(r'<[#@/a-zA-Z]', text):
-                    return m.group(0)
-                decoded = ENTITY.sub(lambda e: html.unescape(e.group(0)), text)
-                if quote in decoded:
-                    return m.group(0)
-                count += 1
-                print('  %s : %s  ->  %s' % (path, text[:70], decoded[:70]))
-                return quote + decoded + quote
 
-            new = TAG.sub(lambda t: LITERAL.sub(literal, t.group(0)), src)
-            if new != src and APPLY:
-                open(path, 'w', encoding='utf-8', newline='').write(new)
-print('%d literal(s)' % count)
+def main():
+    """Scans the paths, rewrites them with --apply, prints the findings."""
+    args = parse_args(__doc__, apply=True)
+    report = Report("entities-in-literals")
+    paths = files(args.paths, args.exclude)
+    report.files = len(paths)
+    report.changed = sum(scan_file(report, p, args.apply) for p in paths)
+    report.emit(args.json)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
