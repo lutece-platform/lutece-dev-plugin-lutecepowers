@@ -104,6 +104,10 @@ ends the string).
   title or a default label is text: its value holds no entity and no tag, it is escaped where it is written. Write the
   character: `labelAll=<All>`, not `&lt;All&gt;`; a no-break space, not `&nbsp;`. A `#dskey{…}` or `#i18n{…}` in it is
   replaced after rendering: reword it without braces.
+- A model key is never named like a core macro (`code`, `messages`, `icon`, `link`, `button`…): the macro libraries
+  are included in the main namespace, where a macro hides the model value of the same name. `${code}` then fails
+  ("evaluated to a macro"), `code??` is always true and `messages?has_content` always false. Prefix the key
+  (`state_code`, `import_messages`).
 - Admin and site messages (`AdminMessageService`, `SiteMessageService`): the arguments are escaped before the i18n
   message is formatted. An argument that is HTML the application built is a `MessageHtml.of( strHtml )`
   (`fr.paris.lutece.portal.service.message.MessageHtml`, `Serializable`); `AdminMessageService.getFormattedList` returns
