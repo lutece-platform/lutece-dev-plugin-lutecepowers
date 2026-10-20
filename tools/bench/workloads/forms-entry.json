@@ -1,0 +1,27 @@
+{
+  "name": "forms-entry",
+  "description": "One forms text entry (EntryTypeDefaultDisplayService): a mandatory question with a help message, no response yet.",
+  "steps": [
+    {
+      "template": "skin/plugins/forms/entries/fill_entry_type_text.html",
+      "model": {
+        "entry": {
+          "idEntry": 101, "title": "Last name", "mandatory": true, "onlyDisplayInBack": false,
+          "helpMessage": "As written on your identity card", "CSSClass": "col-12",
+          "fields": [
+            { "idField": 1, "code": "width", "value": "0", "title": "" },
+            { "idField": 2, "code": "max_size", "value": "80", "title": "" },
+            { "idField": 3, "code": "text_config", "value": "", "title": "" },
+            { "idField": 4, "code": "confirm_field", "value": "false", "title": "Confirm" },
+            { "idField": 5, "code": "placeholder", "value": "Dupont", "title": "" },
+            { "idField": 6, "code": "autocomplete", "value": "family-name", "title": "" }
+          ]
+        },
+        "is_completeness_bo": false,
+        "entry_iteration_number": "",
+        "list_responses": [],
+        "fields_list_by_id_entries": {}
+      }
+    }
+  ]
+}

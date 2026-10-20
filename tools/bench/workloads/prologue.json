@@ -1,0 +1,6 @@
+{
+  "name": "prologue",
+  "description": "An empty template: one process pays only the auto-includes (the prologue every AppTemplateService.getTemplate pays).",
+  "inline": { "bench/empty.html": "" },
+  "steps": [ { "template": "bench/empty.html" } ]
+}
