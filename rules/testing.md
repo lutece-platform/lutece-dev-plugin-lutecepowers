@@ -128,7 +128,9 @@ It adds these methods, on the source once FreeMarker comments are removed; `MACR
 **Render test**: render the template (or the bean's view) with a payload per context in the model:
 `"><svg onload=alert(1)>` in text and attributes, `javascript:alert(1)` and `JaVa\tScript:` in URLs, `</script>` and
 `'` in script strings, `)` and `expression(` in CSS. Assert on the raw HTML, never on a decoded one: `&lt;svg`
-present and no `<svg`, the refused URL replaced by the fallback; a `HtmlMarkup` value keeps its tags. Run it with
+present and no `<svg`, the refused URL replaced by the fallback; a `HtmlMarkup` value keeps its tags. The output of
+the sanitizer (`richText()`, `getMarkup`) is not stable text (added `rel`, `=` written `&#61;`): check its structure and
+attribute values on the parsed DOM (Jsoup), and the escaping on the raw HTML. Run it with
 `portal.template.params.strict=true`, so a refused `params` name fails.
 
 A render test that builds its own `Configuration` sets what `AbstractFreeMarkerTemplateService` sets: the
