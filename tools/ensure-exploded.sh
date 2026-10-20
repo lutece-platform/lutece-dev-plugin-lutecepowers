@@ -2,6 +2,9 @@
 # ensure-exploded.sh — assemble the project's webapp: the precondition of every template analysis.
 # Usage: ensure-exploded.sh [project_root] [--force] [--offline]
 #
+# Runs Maven and writes target/. scan-template-design.py, check-i18n-keys.sh and lutece-check.sh call it only with
+# --explode (or LUTECE_EXPLODE=1); verify-migration.sh calls it unless LUTECE_EXPLODE=0.
+#
 # Prints the assembled templates directory on stdout, or a diagnosis on stderr and a non-zero exit.
 # `mvn lutece:exploded-lite` unpacks the core, every declared dependency and the project itself under target,
 # so the macros, their signatures, their icon font and the templates a plugin includes from its dependencies
@@ -23,7 +26,7 @@ for arg in "$@"; do
     case "$arg" in
         --force) FORCE=1 ;;
         --offline) MVN_FLAGS+=(-o) ;;
-        -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
         *) ROOT="$arg" ;;
     esac
 done
