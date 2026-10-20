@@ -1,0 +1,25 @@
+<@span params={"aria-hidden": "true"} />
+<@span params={"data-toggle": "collapse", "aria-expanded": "false"} />
+<@span params={"hidden": true} />
+<@span params={"data-id": item.id} />
+<@span params={"aria-label": "Edit ${item.name}"} />
+<@span params={"title": "a & b \"c\" &copy"} />
+<@span params={"data-value": (value!)} />
+<@span params={"role": "button", "aria-pressed": "false"} />
+<@aButton href='jsp/admin/X.jsp' target="_blank" />
+<@button tabIndex="0" params={"data-a": "b"} />
+<@button title='t' params={"title": "u"} />
+<@button disabled=true />
+<@div class='row g-3' params={"id": "x"} />
+<@div class="a" />
+<@span />
+<@tform action='x'
+    enctype="multipart/form-data" params={"data-form": (form.id)}
+    >
+	<@input name='n' required=true />
+</@tform>
+<#macro wrapper params={}>
+<@span params=params><#nested></@span>
+</#macro>
+<@span params=extra />
+<@span params={"aria-label": label} />

@@ -1,0 +1,11 @@
+<@span params={"data-a": "1", "aria-label": label} />
+<@span params={"role": "tab"} />
+<@span params={"role": "tab"} />
+<#assign kept>data-k="1"</#assign>
+<@span params={"data-k": "1"} />
+<div ${kept}></div>
+<#if x><#assign cond>data-c="1"</#assign></#if>
+<@span params=cond />
+<#macro local>
+	<@span params={"data-i": i} />
+</#macro>
