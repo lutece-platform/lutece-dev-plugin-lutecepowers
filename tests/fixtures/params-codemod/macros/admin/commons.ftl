@@ -25,3 +25,6 @@
 <#macro checkBox name='' class='' params={}>
 <input type="checkbox" class="form-check-input ${class}" name="${name}"${htmlAttributes(params)}>
 </#macro>
+<#macro panel class='' classExtra='' params={}>
+<div<@commonAttrs classBase='panel' class=class classExtra=classExtra params=params />><#nested></div>
+</#macro>

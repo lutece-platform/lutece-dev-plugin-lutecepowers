@@ -33,4 +33,5 @@
 <#assign mp = {}><#if c><#assign mp = mp + {"hidden": true}></#if>
 <@span params=mp />
 <@span attrs=c?then({"title": t}, {}) />
-<@radioButton name='r' params='class="x"' />
+<@panel class='a' params='class="b" data-x="1"' />
+<@panel params='class="b"' />

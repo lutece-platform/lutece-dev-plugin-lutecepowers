@@ -63,8 +63,9 @@ python3 ${LUTECEPOWERS_ROOT}/tools/autoescape/macro_defs.py --apply webapp/WEB-I
   the macro declares as a map (`titleParams={}`) gets the same conversion. An expression that only combines maps
   (`params + {…}`, `c?then({…}, {})`, `(p!{}) + {…}`) is valid: INFO. `addons` and `tab`, macro options and no HTML
   attribute, are removed with a WARN. Line endings are kept; a second run changes nothing. `--apply-style-classes`
-  also turns the `style` declarations it knows into Bootstrap classes, through the `class` argument only when the macro
-  writes it on the element that receives `params`; a `class` key stays in the map otherwise.
+  also turns the `style` declarations it knows into Bootstrap classes. A `class` key never stays in `params`
+  (`htmlAttributes` refuses it): it joins the `class` argument when the macro writes it on the element that receives
+  `params`, or `classExtra` when the call already sets `class`; otherwise it is refused.
 - `macro_defs.py` then converts the macros the artifact defines: `params=''`, `attrs={}` and the sub-parameters
   (`xxxParams=''`, `additionalParameters=''`) become maps, their attribute writes (`${xxxParams?no_esc}` in a tag)
   become `${htmlAttributes(xxxParams)}`, `attrs=attrs` and `attrs={…}` in the calls of a body merge into `params`, and

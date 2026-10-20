@@ -9,7 +9,9 @@ attributes, or a `params=var` that names an `<#assign>`/`<#local>` capture or st
 markup and string concatenations are refused: the call is left as it is and reported with a suggestion.
 `params=params` and variables built elsewhere are left and reported as INFO. Text outside a converted call is never
 touched; line endings are kept; a second run changes nothing. The allow list is the one of lutece-core's
-HtmlAttributesMethod (NAMES_ALLOWED, NAME_ARIA, NAME_DATA, DATA_REFUSED; commit f975d5f4d of LUT-33387).
+HtmlAttributesMethod (NAMES_ALLOWED, NAME_ARIA, NAME_DATA, DATA_REFUSED; commit 8f529b4b1 of LUT-33387), where `class`
+is refused: a `class` key always goes to the macro's class argument (`classExtra` when `class` is already given), or
+is refused.
 `--check-guards` also reports what the core guard test (FreeMarkerAutoEscapeTest, EVENT_HANDLER and JAVASCRIPT_URL)
 would refuse once FreeMarker comments and `<#if>`/`<#elseif>` tags are removed.
 
@@ -78,7 +80,7 @@ SUGGEST = {
     "assigned-twice": "assign the attributes once, or write the map in the call",
     "dynamic-key": "write the key literally",
     "raw-string": "write a normal string or a map",
-    "no-class-param": "the macro has no class parameter; add the classes another way",
+    "no-class-param": "wrap the call or add a class parameter to the macro",
     "conditional": "the attributes are set under a condition or after the call; write the map with conditional values",
     "duplicate-param": "duplicate of a macro parameter: keep one, the macro writes this attribute itself",
 }
@@ -781,13 +783,19 @@ def classify(entries, macro_args, call_args, apply_style, class_same=True):
             refusals.append(Refusal("style", e["name"], "; ".join(hint) or SUGGEST["style"]))
             continue
         if low == "class":
+            others = sorted(v[0] for k, v in (macro_args or {}).items() if k.endswith("class") and k != "class"
+                            and k != "classextra")
             if macro_args is not None and "class" in macro_args and class_same:
-                if e["static"] is not None:
-                    classes.append(e["static"])
-                else:
-                    classes.append(("e", e["expr"]))
+                classes.append(e["static"] if e["static"] is not None else ("e", e["expr"]))
+            elif macro_args and "class" in macro_args:
+                refusals.append(Refusal("class-elsewhere", e["name"], "the macro writes class on another element than "
+                                        "params: " + ("use " + " or ".join(others) + " if it styles that element"
+                                                      if others else "wrap the call in an element that takes it")))
+            elif others:
+                refusals.append(Refusal("class-elsewhere", e["name"], "use " + " or ".join(others)
+                                        + " if it styles that element"))
             else:
-                kept.append(e)
+                refusals.append(Refusal("no-class-param", e["name"]))
             continue
         allowed = NAME_SYNTAX.match(e["name"]) and (
             low in ALLOWED or ARIA.match(low) or DATA.match(low) and low not in DATA_DENIED)
@@ -1026,8 +1034,11 @@ def process_call(t, m, path, idx, spans, opts):
         return rec, [], None
     edits = []
     cls_arg = by.get("class")
+    extra = (macro_args or {}).get("classextra")
     if classes:
-        if cls_arg:
+        if cls_arg and extra and extra[0].lower() not in {x["name"].lower() for x in args}:
+            moved.append((extra[0], new_class_value(classes)))
+        elif cls_arg:
             edits.append(class_edit(t, cls_arg, classes))
         else:
             name = macro_args["class"][0]

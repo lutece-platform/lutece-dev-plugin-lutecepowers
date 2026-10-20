@@ -23,7 +23,7 @@ python3 "$C" --macros macros in >/dev/null
 expect "dry run writes nothing" 0 "$(diff -r in "$F/in" >/dev/null; echo $?)"
 J=$(python3 "$C" --json --macros macros in)
 for r in event-handler:7 url:1 style:9 style-dynamic:1 not-allowed:2 dynamic-name:1 directive:1 markup:1 \
-         unclosed-quote:1 concatenation:3 no-esc:1 duplicate-key:1 conditional:1 duplicate-param:1 expression:0 \
+         unclosed-quote:1 concatenation:3 no-esc:1 duplicate-key:1 conditional:1 duplicate-param:1 class-elsewhere:1 no-class-param:1 expression:0 \
          assigned-twice:0; do
     expect "refusal ${r%%:*}" "${r##*:}" "$(echo "$J" | reason "${r%%:*}")"
 done
@@ -33,6 +33,7 @@ for a in 'data-lutece-confirm=\\"<message>\\"' 'data-lutece-action=\\"close\\"' 
 done
 expect "a typo gets a close name" 1 "$(echo "$J" | grep -c 'did you mean aria-hidden')"
 expect "pass-through, outside variables and map expressions are info" 7 "$(echo "$J" | python3 -c "import json,sys; print(json.load(sys.stdin)['summary']['info'])")"
+expect "a class on another element suggests labelClass" 1 "$(echo "$J" | grep -c 'use labelClass if it styles that element')"
 expect "a duplicate title suggests tooltip" 1 "$(echo "$J" | grep -c 'use tooltip=')"
 expect "addons is removed with a warning" 1 "$(echo "$J" | grep -c 'addons: macro option misplaced')"
 expect "a time is not moved to a numeric parameter" 1 "$(echo "$J" | grep -c 'not a number for the numeric parameter min')"
@@ -42,7 +43,7 @@ expect "check-guards: core EVENT_HANDLER and JAVASCRIPT_URL" "EVENT_HANDLER=7 JA
 
 H=$(find "${LUTECE_CORE_SRC:-$HOME/.lutece-references/lutece-core}" -name HtmlAttributesMethod.java -path '*src/java*' 2>/dev/null | head -1)
 if [ -n "$H" ]; then
-    expect "allow list equals HtmlAttributesMethod.NAMES_ALLOWED" "" "$(python3 - "$C" "$H" <<'PY'
+    expect "allow list equals HtmlAttributesMethod.NAMES_ALLOWED, class refused" "" "$(python3 - "$C" "$H" <<'PY'
 import importlib.util, re, sys
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("codemod", sys.argv[1])
@@ -51,7 +52,8 @@ spec.loader.exec_module(mod)
 java = open(sys.argv[2], encoding="utf-8").read()
 names = set(re.findall(r'"([^"]+)"', re.search(r"NAMES_ALLOWED\s*=\s*Set\.of\((.*?)\);", java, re.S).group(1)))
 refused = set(re.findall(r'"([^"]+)"', re.search(r"DATA_REFUSED\s*=\s*Set\.of\((.*?)\);", java, re.S).group(1)))
-print(" ".join(sorted(names ^ mod.ALLOWED) + sorted(refused ^ mod.DATA_DENIED)))
+allows_class = bool(re.search(r"return\s+ATTRIBUTE_CLASS\.equals", java))
+print(" ".join(sorted(names ^ mod.ALLOWED) + sorted(refused ^ mod.DATA_DENIED) + (["class"] if allows_class else [])))
 PY
 )"
 else
