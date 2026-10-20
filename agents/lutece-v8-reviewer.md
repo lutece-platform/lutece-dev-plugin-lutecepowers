@@ -54,6 +54,13 @@ labels that render empty. Everything these scripts check is theirs: do not re-gr
 8. **JPA** (`persistence.hasJpa`): `equals`/`hashCode` over a collection, a new object reachable through a relation
    without `cascade = PERSIST` before a flush, `EntityManager` and `DAOUtil` mixed outside `@Transactional`, JPQL
    calling a database function without `FUNCTION( )` (`persistence-patterns.md` §5–§7).
+9. **Output escaping.** Read `rules/freemarker-escaping.md`, then go through the templates, the plugin's JS and the
+   beans that fill a model (TM09 already fails a template that does not parse with auto-escaping, TD63 a value in a
+   script string). FAIL: a guard test missing (`rules/testing.md`), a `?no_esc` it does not list with a reason,
+   `<#noautoesc>` or `<#outputformat>`, `params` written as a string or built by concatenation, a URL from data
+   written without `safeUrl()`, `innerHTML` or `.html( )` fed with data, `HtmlMarkup.of( )` fed with request data
+   (`ofSanitized( )`), HTML built in Java put in the model as a `String`. WARN: an `on*` attribute or `style` with data
+   in a template, a value escaped by hand in Java.
 
 ## Phase C — Build and tests
 
