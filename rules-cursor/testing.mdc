@@ -138,6 +138,9 @@ creates sets `columnTitle` (`forms_question.column_title` is `NOT NULL`). An art
 `library-lutece-unit-testing` (POM Dependency above); when the enforcer then reports two versions of
 `library-core-utils`, exclude it from `library-lutece-unit-testing` and keep the one the core brings.
 
+**Rendering snapshots**: a template change meant to keep the output (migration, optimisation) is checked offline
+against reference HTML with `tools/snapshots/render-snapshots.sh` (usage in its header).
+
 ## Naming trap: LuteceTestCase
 
 `LuteceTestCase` still runs, JUnit-3 style, every public method whose name starts with `test`. A JUnit 5
