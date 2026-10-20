@@ -84,6 +84,10 @@ ends the string).
 - A value that may be a string or markup (a capture, a macro parameter that accepts HTML) is tested with
   `?is_markup_output` before any string built-in (`?starts_with`, `==`, `?trim`), as the core `button.ftl` does for
   `buttonIcon`: `<#if p?is_markup_output>${p}<#elseif p?starts_with('<svg')>${p?no_esc}<#else>…</#if>`.
+- Admin and site messages (`AdminMessageService`, `SiteMessageService`): the arguments are escaped before the i18n
+  message is formatted. An argument that is HTML the application built is a `MessageHtml.of( strHtml )`
+  (`fr.paris.lutece.portal.service.message.MessageHtml`, `Serializable`); `AdminMessageService.getFormattedList` returns
+  one. Any other argument is shown as text.
 
 ## Macro attributes: `params`
 
