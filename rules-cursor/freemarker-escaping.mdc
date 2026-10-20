@@ -98,6 +98,10 @@ ends the string).
 - A value that may be a string or markup (a capture, a macro parameter that accepts HTML) is tested with
   `?is_markup_output` before any string built-in (`?starts_with`, `==`, `?trim`), as the core `button.ftl` does for
   `buttonIcon`: `<#if p?is_markup_output>${p}<#elseif p?starts_with('<svg')>${p?no_esc}<#else>…</#if>`.
+- A message of a bundle read from Java (`I18nService.getLocalizedString`) and put in the model, a `ReferenceList`, a
+  title or a default label is text: its value holds no entity and no tag, it is escaped where it is written. Write the
+  character: `labelAll=<All>`, not `&lt;All&gt;`; a no-break space, not `&nbsp;`. A `#dskey{…}` or `#i18n{…}` in it is
+  replaced after rendering: reword it without braces.
 - Admin and site messages (`AdminMessageService`, `SiteMessageService`): the arguments are escaped before the i18n
   message is formatted. An argument that is HTML the application built is a `MessageHtml.of( strHtml )`
   (`fr.paris.lutece.portal.service.message.MessageHtml`, `Serializable`); `AdminMessageService.getFormattedList` returns
