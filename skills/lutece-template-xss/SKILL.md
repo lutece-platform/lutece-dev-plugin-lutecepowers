@@ -75,7 +75,7 @@ What the scanners do not see, read it by hand:
   confirm the caller wraps it in `<script>`;
 - a sink fed through several JavaScript statements (a variable set from `dataset` lines earlier), jQuery
   `.append( $el )` of an element built with `.html( data )`;
-- HTML built in Java and marked `HtmlMarkup.of` from user input: the `lutece-secure-review` skill when installed.
+- HTML built in Java and marked `HtmlMarkup.of` from user input: the `lutece-secure-review` skill.
 
 ## 4. Report
 
@@ -87,6 +87,6 @@ user asks, one context at a time, and re-run `scan.sh` until the remaining findi
 
 - Migrating an artifact to auto-escaping, the `--apply` modes of the scanners and the `params` codemod:
   `lutece-update-autoescape`.
-- Java flows (controller → model → template): `lutece-secure-review` when installed.
+- Java flows (controller → model → template): `lutece-secure-review`.
 - Regression tests for a fix: `lutece-xss-regression-tests`; the guard and render tests of `rules/testing.md`.
 - Accessibility and rendering performance: separate work, separate commits.
