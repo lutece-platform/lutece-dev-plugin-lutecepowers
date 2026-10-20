@@ -54,19 +54,31 @@ Write the inventory down (file, line, what, planned fix) before changing anythin
 
 ```bash
 python3 ${LUTECEPOWERS_ROOT}/tools/autoescape/params_codemod.py --apply --macros <templates> webapp/WEB-INF/templates
+python3 ${LUTECEPOWERS_ROOT}/tools/autoescape/macro_defs.py --apply webapp/WEB-INF/templates
 ```
 
-- It turns `params='…'` strings, `attrs={…}` maps and `params=var` captures of the same file into one `params={…}` map,
-  and moves a key the macro declares (`target`, `tabIndex`, `disabled`, `class`…) to that argument. Line endings are
-  kept; a second run changes nothing. `--apply-style-classes` also turns the `style` declarations it knows into
-  Bootstrap classes.
-- Each `REFUSED` line leaves the call as it was: fix it by hand, reason by reason, with
+- `params_codemod.py` turns `params='…'` strings, `attrs={…}` maps and `params=var` captures of the same file into one
+  `params={…}` map, and moves a key the macro declares (`target`, `tabIndex`, `disabled`, `class`…) to that argument,
+  unless the argument is a number or a boolean the value does not fit (WARN, the key stays in the map). A sub-parameter
+  the macro declares as a map (`titleParams={}`) gets the same conversion. An expression that only combines maps
+  (`params + {…}`, `c?then({…}, {})`, `(p!{}) + {…}`) is valid: INFO. `addons` and `tab`, macro options and no HTML
+  attribute, are removed with a WARN. Line endings are kept; a second run changes nothing. `--apply-style-classes`
+  also turns the `style` declarations it knows into Bootstrap classes.
+- `macro_defs.py` then converts the macros the artifact defines: `params=''`, `attrs={}` and the sub-parameters
+  (`xxxParams=''`, `additionalParameters=''`) become maps, their attribute writes (`${xxxParams?no_esc}` in a tag)
+  become `${htmlAttributes(xxxParams)}`, `attrs=attrs` and `attrs={…}` in the calls of a body merge into `params`, and
+  the documentation headers describe a map. A string use (concatenation, capture, builtin, markup written as content)
+  is REFUSED and the parameter left as it was.
+- `--exclude <glob>` (both scripts, repeatable, matched on the path) leaves files out. The test resources
+  (`'*/src/test/*'`) are left out when they are fixtures that must keep the old syntax (a test of the refusal), and
+  converted when they are templates the tests render as the application does.
+- Each `REFUSED` line leaves the call or the macro as it was: fix it by hand, reason by reason, with
   [reference/codemod-refusals.md](reference/codemod-refusals.md). `INFO … built elsewhere` names a variable to rewrite
   as a map where it is built. `WARN` lines are to read, not to ignore.
 - The GUARD lines and the event handlers written outside macro calls: `data-lutece-action`, `data-lutece-confirm`,
   `data-lutece-fallback-src` or a listener in the plugin's JS file (`rules/freemarker-escaping.md`, behaviour without
   JavaScript in the template).
-- Review `git diff`: the codemod reads FreeMarker, not the intent of the call.
+- Review `git diff`: the scripts read FreeMarker, not the intent of the call.
 
 ## 4. HTML built in Java
 
