@@ -46,7 +46,8 @@ Front-office (templates/skin)
   TD34 INFO  ?exists                                                              -> ?? or ?has_content
   TD37 INFO  @cBtn label='' self-closing (empty button)
 Both sides
-  TD06 INFO  raw & between URL parameters in href/action                         -> &amp;
+  TD06 WARN  &amp; in a FreeMarker string literal (macro argument, <#assign>, ${'…'}): auto-escaping encodes it
+             again, the page gets &amp;amp; and the link a parameter named amp;x -> write &
   TD26 INFO  &gt; / &lt; inside a FreeMarker condition                          -> gt / lt
   TD16 WARN  argument a macro does not declare: the core macros collect it in `deprecated...` and print an HTML warning comment
   TD41 WARN  the same argument passed twice in one macro call: FreeMarker keeps the last value silently
@@ -143,7 +144,8 @@ RAW_FO_TAGS = ("form", "input", "select", "option", "button", "table")
 ROW_MARKERS = ("<@tr", "<tr", "<@manageFeatureItem", "<@li", "<li", "<@card", "<@row", "<@columns", "<@div")
 ICON_ATTRS = ("buttonIcon", "btnIcon", "linkIcon", "tagIcon", "iconName", "actionIcon", "tabIcon", "iconTitle")
 ACTION_ICONS = r"(buttonIcon|btnIcon)='(edit|pencil|trash)'"
-RAW_AMP = r"(href|action)='[^']*\?[^']*&(?!amp;|#)[a-z_]+="
+FTL_TAG = re.compile(r"<#(?:assign|local|global|if|elseif|list|switch|case|return)\b((?:'[^']*'|\"[^\"]*\"|[^>'\"])*)>", re.S)
+INTERPOLATION = re.compile(r"\$\{((?:'[^']*'|\"[^\"]*\"|[^}'\"])*)\}")
 CALL = re.compile(r"<@([A-Za-z_][A-Za-z0-9_.]*)((?:'[^']*'|\"[^\"]*\"|[^>'\"])*)/?>", re.S)
 MACRO_DEF = re.compile(r"<#macro\s+([A-Za-z_][A-Za-z0-9_]*)((?:'[^']*'|\"[^\"]*\"|[^>'\"])*)>", re.S)
 
@@ -330,6 +332,20 @@ def strip_markup(text):
     return text
 
 
+def amp_in_literals(text):
+    """Lines of the string literals holding &amp; in macro arguments, directives and interpolations. Auto-escaping
+    encodes the literal at output, so & is the right spelling; ?no_esc on the interpolation keeps &amp; legitimate."""
+    hits = []
+    for rx, group in ((CALL, 2), (FTL_TAG, 1), (INTERPOLATION, 1)):
+        for m in rx.finditer(text):
+            if rx is INTERPOLATION and "?no_esc" in m.group(group):
+                continue
+            for lit in re.finditer(r"'[^']*'|\"[^\"]*\"", m.group(group)):
+                if "&amp;" in lit.group(0):
+                    hits.append(line_of(text, m.start(group) + lit.start()))
+    return sorted(set(hits))
+
+
 def strip_strings(text):
     """Replace quoted strings by empty quotes so that separators inside them do not count."""
     return re.sub(r"'[^']*'|\"[^\"]*\"", "''", text)
@@ -342,7 +358,9 @@ def signature_params(raw):
     if catch_all and catch_all.group(1) != "deprecated":
         return None
     cleaned = strip_strings(raw.replace("...", ""))
-    cleaned = re.sub(r"\[[^\]]*\]|\([^)]*\)|\{[^}]*\}", "", cleaned)
+    cleaned = re.sub(r"\[[^\]]*\]|\([^)]*\)|\{[^}]*\}", "''", cleaned)
+    # FreeMarker accepts commas between parameters (<#macro m a, b>) and spaces around =
+    cleaned = re.sub(r"\s*=\s*", "=", cleaned.replace(",", " "))
     names = set()
     for token in cleaned.split():
         name = token.split("=")[0].strip()
@@ -986,8 +1004,7 @@ def check_common(text, findings, kind, know):
             add(findings, "TD61", "WARN", line, "script or stylesheet %s, which the assembled webapp does not carry: 404, and what it defines is missing from the page (an asset moved to themes/shared/plugins/<plugin>/ in v8)" % asset)
     hits = [line_of(text, m.start()) for m in re.finditer(r"<#(if|elseif)\b[^>]*&(gt|lt);", text)]
     add_grouped(findings, "TD26", "INFO", hits, "&gt;/&lt; inside a FreeMarker condition: write gt / lt")
-    hits = [line_of(text, m.start()) for m in re.finditer(RAW_AMP, text)]
-    add_grouped(findings, "TD06", "INFO", hits, "raw & between URL parameters in an href/action attribute: &amp;")
+    add_grouped(findings, "TD06", "WARN", amp_in_literals(text), "&amp; in a FreeMarker string literal: auto-escaping encodes it again (&amp;amp;), the link gets a parameter named amp;x -> write &")
 
 
 def nested_forms(text):
