@@ -324,15 +324,16 @@ Tabs that navigate to JSPs: `href='jsp/admin/...'` (no `#`, no `@tabPanel`).
 			<@messages errors=errors![] />
 			<@formGroup labelFor='title' labelKey='#i18n{plugin.create_item.labelTitle}' hideLabel=['all'] rows=2>
 				<@input name='title' id='title' value='${item.title!?trim}' class='visually-hidden' />
-				<@div id='div_title' class='content-head font-bold main-color lutece-charcounter' params={ "data-lutece-counter-max": "75", "contenteditable": "true" }>${item.title!?trim}</@div>
+				<#-- contenteditable is not an allowed params name: the editable areas are plain elements -->
+				<div id="div_title" class="content-head font-bold main-color lutece-charcounter" data-lutece-counter-max="75" contenteditable="true">${item.title!?trim}</div>
 			</@formGroup>
 			<@formGroup labelFor='description' labelKey='#i18n{plugin.create_item.labelDescription}' hideLabel=['all'] rows=2>
 				<@input name='description' id='description' value='${item.description!}' class='visually-hidden' />
-				<@div id='div_description' class='content-desc lutece-charcounter' params={ "data-lutece-counter-max": "300", "contenteditable": "true" }>${item.description!}</@div>
+				<div id="div_description" class="content-desc lutece-charcounter" data-lutece-counter-max="300" contenteditable="true">${item.description!}</div>
 			</@formGroup>
 			<@formGroup labelFor='html_content' labelKey='#i18n{plugin.create_item.labelContent}' hideLabel=['all'] rows=2>
 				<@input type='textarea' name='html_content' id='html_content' value='${item.htmlContent!}' class='visually-hidden' />
-				<@div id='div_html_content' class='content-body' params={ "contenteditable": "true" }>${richText(item.htmlContent!)}</@div>
+				<div id="div_html_content" class="content-body" contenteditable="true">${richText(item.htmlContent!)}</div>
 				<@button class='my-3 me-1 action' type='submit' size='' buttonIcon='check me-2' title='#i18n{plugin.modify_item.labelSave}' id='action_save_bottom' name='action_save' hideTitle=['xs','sm'] />
 			</@formGroup>
 		</@tform>

@@ -194,7 +194,7 @@ If the clone is missing, the theme also ships in any assembled site under
 - **Do not use `&gt;` / `&lt;`** in FreeMarker conditions — use `gt` / `lt`
 - **Do not self-close `<@cInline>`** — always `</@cInline>`, even when the content is empty
 - **Do not inline FreeMarker in the `class` parameter of a macro** — pre-build the string with `<#assign>` (also applies to `href`, `id`, etc.)
-- **Do not write `params` as a string** (`params='datetime="${d}"'`): `params` is a map, `params={ "datetime": dateIso }`, with the formatted value pre-built by `<#assign>`.
+- **Do not write `params` as a string** (`params='title="${t}"'`): `params` is a map, `params={ "title": t }`, with the value pre-built by `<#assign>`, and its names are those of `rules/freemarker-escaping.md` § Macro attributes.
 - **Do not keep a separate `<figcaption>`** — use the `caption` parameter of `<@cFigure>`
 - **Do not use `<@cBtn>` for clickable cards** — use `<@cLink class='ma-card' label=''>` when it is a clickable area not styled as a button
 - **Do not keep duplicated/dead code** during the migration — re-read the result to spot buggy copy-paste and unnecessary `<!-- ... -->` comments

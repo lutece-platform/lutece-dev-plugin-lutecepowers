@@ -377,8 +377,8 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
 - FreeMarker accepts `<@cInline ... />` for an empty element, no closing tag required:
   ```freemarker
   <@cInline class='bl-marker' params={ "data-id": "1" } />
-  <@cInline type='time' params={ "datetime": updateDateIso }>${blog.updateDate?string('d MMMM yyyy')}</@cInline>
   ```
+- `datetime` is not an allowed `params` name: write the element, `<time datetime="${updateDateIso}">${blog.updateDate?string('d MMMM yyyy')}</time>`
 
 ### cFigure - Figures with caption
 - Replaces `<figure>` + `<figcaption>` in a single call via the `caption` parameter

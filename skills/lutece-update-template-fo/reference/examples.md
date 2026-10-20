@@ -230,7 +230,7 @@ Recommended pattern for an article detail page (blog, news, etc.) with:
                             <@cInline>·</@cInline>
                             <#if blog.updateDate??>
                                 <#assign dateIso = blog.updateDate?string('yyyy-MM-dd')>
-                                <@cInline type='time' params={ "datetime": dateIso }>${blog.updateDate?string('d MMMM yyyy')}</@cInline>
+                                <time datetime="${dateIso}">${blog.updateDate?string('d MMMM yyyy')}</time>
                             </#if>
                             <@cInline>·</@cInline>
                             <@cInline class='reading-time' params={ "data-reading-time-label": readingTimeLabel }></@cInline>
