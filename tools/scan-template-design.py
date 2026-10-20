@@ -46,8 +46,9 @@ Front-office (templates/skin)
   TD34 INFO  ?exists                                                              -> ?? or ?has_content
   TD37 INFO  @cBtn label='' self-closing (empty button)
 Both sides
-  TD06 WARN  &amp; in a FreeMarker string literal (macro argument, <#assign>, ${'…'}): auto-escaping encodes it
-             again, the page gets &amp;amp; and the link a parameter named amp;x -> write &
+  TD06 WARN  HTML entity (&amp;, &nbsp;, &#39;, &#x27;…) in a FreeMarker string literal (macro argument, <#assign>,
+             ${'…'}): auto-escaping encodes its & again, the page shows &amp;nbsp; and a link gets a parameter
+             named amp;x -> write the character itself (&, U+00A0, ')
   TD26 INFO  &gt; / &lt; inside a FreeMarker condition                          -> gt / lt
   TD16 WARN  argument a macro does not declare: the core macros collect it in `deprecated...` and print an HTML warning comment
   TD41 WARN  the same argument passed twice in one macro call: FreeMarker keeps the last value silently
@@ -144,6 +145,7 @@ RAW_FO_TAGS = ("form", "input", "select", "option", "button", "table")
 ROW_MARKERS = ("<@tr", "<tr", "<@manageFeatureItem", "<@li", "<li", "<@card", "<@row", "<@columns", "<@div")
 ICON_ATTRS = ("buttonIcon", "btnIcon", "linkIcon", "tagIcon", "iconName", "actionIcon", "tabIcon", "iconTitle")
 ACTION_ICONS = r"(buttonIcon|btnIcon)='(edit|pencil|trash)'"
+ENTITY = re.compile(r"&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9A-Fa-f]+);")
 FTL_TAG = re.compile(r"<#(?:assign|local|global|if|elseif|list|switch|case|return)\b((?:'[^']*'|\"[^\"]*\"|[^>'\"])*)>", re.S)
 INTERPOLATION = re.compile(r"\$\{((?:'[^']*'|\"[^\"]*\"|[^}'\"])*)\}")
 CALL = re.compile(r"<@([A-Za-z_][A-Za-z0-9_.]*)((?:'[^']*'|\"[^\"]*\"|[^>'\"])*)/?>", re.S)
@@ -332,18 +334,24 @@ def strip_markup(text):
     return text
 
 
-def amp_in_literals(text):
-    """Lines of the string literals holding &amp; in macro arguments, directives and interpolations. Auto-escaping
-    encodes the literal at output, so & is the right spelling; ?no_esc on the interpolation keeps &amp; legitimate."""
-    hits = []
+def entities_in_literals(text):
+    """Lines and entities of the string literals holding an HTML entity in macro arguments, directives and
+    interpolations. Auto-escaping encodes the literal at output, so the character itself is the right spelling;
+    ?no_esc on the interpolation or right after the literal keeps the entity legitimate."""
+    hits, entities = [], set()
     for rx, group in ((CALL, 2), (FTL_TAG, 1), (INTERPOLATION, 1)):
         for m in rx.finditer(text):
-            if rx is INTERPOLATION and "?no_esc" in m.group(group):
+            body = m.group(group)
+            if rx is INTERPOLATION and "?no_esc" in body:
                 continue
-            for lit in re.finditer(r"'[^']*'|\"[^\"]*\"", m.group(group)):
-                if "&amp;" in lit.group(0):
+            for lit in re.finditer(r"'[^']*'|\"[^\"]*\"", body):
+                if body.startswith("?no_esc", lit.end()):
+                    continue
+                found = ENTITY.findall(lit.group(0))
+                if found:
                     hits.append(line_of(text, m.start(group) + lit.start()))
-    return sorted(set(hits))
+                    entities.update(found)
+    return sorted(set(hits)), sorted(entities)
 
 
 def strip_strings(text):
@@ -1004,7 +1012,8 @@ def check_common(text, findings, kind, know):
             add(findings, "TD61", "WARN", line, "script or stylesheet %s, which the assembled webapp does not carry: 404, and what it defines is missing from the page (an asset moved to themes/shared/plugins/<plugin>/ in v8)" % asset)
     hits = [line_of(text, m.start()) for m in re.finditer(r"<#(if|elseif)\b[^>]*&(gt|lt);", text)]
     add_grouped(findings, "TD26", "INFO", hits, "&gt;/&lt; inside a FreeMarker condition: write gt / lt")
-    add_grouped(findings, "TD06", "WARN", amp_in_literals(text), "&amp; in a FreeMarker string literal: auto-escaping encodes it again (&amp;amp;), the link gets a parameter named amp;x -> write &")
+    hits, entities = entities_in_literals(text)
+    add_grouped(findings, "TD06", "WARN", hits, "HTML entity %s in a FreeMarker string literal: auto-escaping encodes its & again (&amp;amp;, &amp;nbsp; on the page, a link parameter named amp;x) -> write the character itself (& for &amp;, U+00A0 for &nbsp;, ' for &#39;)" % ", ".join(entities))
 
 
 def nested_forms(text):
