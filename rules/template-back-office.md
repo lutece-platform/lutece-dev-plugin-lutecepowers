@@ -16,7 +16,7 @@ Read the `.ftl` signature before using a macro parameter. Frequent mistakes: `@a
 
 ## Back-office macro bugs to work around (report upstream, do not copy the workaround into the FO)
 
-- **`@input pattern=` and `accept=` are emitted unquoted and with no leading space**: `forms/input/input.ftl` contains `<#if pattern!=''>pattern=${pattern}</#if>` and `<#if accept!='' && type='file'>accept=${accept}</#if>`, so the attribute is glued to the previous one and cannot carry a space, `"`, `'`, `` ` ``, `=` or `>`. A pattern with a space-bearing quantifier or any `accept` list breaks the tag. Pass them through `params='pattern="…"'` until the core is fixed. The front-office twin `skin/themes/macros/forms/inputs/cInput.ftl` emits ` pattern="${pattern}"` correctly.
+- **`@input pattern=` and `accept=` are emitted unquoted and with no leading space**: `forms/input/input.ftl` contains `<#if pattern!=''>pattern=${pattern}</#if>` and `<#if accept!='' && type='file'>accept=${accept}</#if>`, so the attribute is glued to the previous one and cannot carry a space, `"`, `'`, `` ` ``, `=` or `>`. A pattern with a space-bearing quantifier or any `accept` list breaks the tag. Pass them through `params={ "pattern": … }` until the core is fixed. The front-office twin `skin/themes/macros/forms/inputs/cInput.ftl` emits ` pattern="${pattern}"` correctly.
 - **The neutral back-office button is `color='light'`, not `color='secondary'`**: `components/button/aButton.ftl` and `button.ftl` map `color='secondary'`, `color='default'`, `color='btn-secondary'` **and `cancel=true`** to the class `btn-default`, which no admin stylesheet defines — `.btn-default` exists only in the *site* theme (`themes/skin/lutece/css/themes/dark-theme.css`), while `tabler.min.css` and `bootstrap.min.css` define `.btn-secondary` and `.btn-light`. A back or cancel button written `color='secondary'` renders with no colour variant.
 - **The parameter is `placeHolder`, not `placeholder`** (the emitted attribute is lowercase; the macro parameter is camelCase).
 
@@ -37,7 +37,7 @@ Every admin template MUST use: `@pageContainer` > `@pageColumn` > `@pageHeader`.
 
 ## Navigation, dialogs and forms (blocking)
 
-- **No offcanvas** (`verify-migration.sh` TM10, `scan-template-design.py` TD48). Content written in the page (search, a short creation form, editor properties) goes in `@modal` > `@modalHeader modalTitle` / `@modalBody` / `@modalFooter`, opened by `<@button type='button' params='data-bs-toggle="modal" data-bs-target="#id"' />`. Another page (create, modify, properties screen) is a plain link `<@aButton href>` (`<@link class='dropdown-item' href>` in a dropdown) to a full page with its own back link. A view that was the body of an offcanvas becomes that full page: `@pageContainer` > `@pageColumn` > `@pageHeader` with its title and a back button to the list, the `getPage( title, template )` of its controller, no `target="_top"` left on its links and forms, and none of the offcanvas markup (`data-bs-dismiss="offcanvas"`, `offcanvas-*` classes) left in the calling page.
+- **No offcanvas** (`verify-migration.sh` TM10, `scan-template-design.py` TD48). Content written in the page (search, a short creation form, editor properties) goes in `@modal` > `@modalHeader modalTitle` / `@modalBody` / `@modalFooter`, opened by `<@button type='button' params={ "data-bs-toggle": "modal", "data-bs-target": "#id" } />`. Another page (create, modify, properties screen) is a plain link `<@aButton href>` (`<@link class='dropdown-item' href>` in a dropdown) to a full page with its own back link. A view that was the body of an offcanvas becomes that full page: `@pageContainer` > `@pageColumn` > `@pageHeader` with its title and a back button to the list, the `getPage( title, template )` of its controller, no `target="_top"` left on its links and forms, and none of the offcanvas markup (`data-bs-dismiss="offcanvas"`, `offcanvas-*` classes) left in the calling page.
 - **Required fields carry `mandatory=true`**: the BO `@tform` loads no validation module (the `@cForm` rule, TM11 / TD49, is front office only).
 - **No inline form** (TM12, TD50): never three fields or more side by side: no `@tform type='inline'` / `'flex'`, `form-inline` / `d-flex` on a form holding three fields, no two `formStyle='inline'` fields in a form, no `@row` with three `@columns` or more that each carry a text field (X/Y/width/height in a row). Two columns are fine (fields and an image, first and last name); a grid of checkboxes or switches is allowed. A hidden form with a single submit button (Import, Export) may keep `type='inline'`.
 
@@ -179,28 +179,8 @@ No `_csrftoken` hidden field: with `securityTokenEnabled = true` on the `@Contro
 - JS files go in `webapp/js/{pluginName}/`
 - CSS files go in `webapp/css/{pluginName}/`
 
-## Auto-escaping — write templates that render the same in both modes
+## Auto-escaping
 
-The core reads `service.freemarker.templateAutoEscape` (default `false`, `FreeMarkerTemplateService`). A plugin
-template has to render the same with the property at `true` and at `false`, and four built-ins do not: `?html` and `?xhtml` are a **ParseException** when the property is `true`,
-`?no_esc` and `?esc` when it is `false` — the template does not load at all.
-
-| Goal | Do not write | Write |
-|---|---|---|
-| Print HTML unescaped | `${x?no_esc}` | `<#noautoesc>${x}</#noautoesc>` |
-| Escape explicitly | `${x?html}`, `${x?esc}` | `<#outputformat "HTML">${x}</#outputformat>` |
-| Escape inside a macro argument (a directive cannot sit in a string) | `params='title="${x?html}"'` | capture first: `<#assign p><#outputformat "HTML">title="${x}"</#outputformat></#assign>` then `params=p` |
-| URL-encode a value | `${x?url}` — **throws at render time**: the Lutece FreeMarker configuration sets no `url_escaping_charset` nor `output_encoding` (`AbstractFreeMarkerTemplateService` calls `setNumberFormat`, `setOutputFormat`, `setAutoEscapingPolicy`… and neither of those two) | `${x?url('UTF-8')}` |
-| Interpolate a value into JavaScript (string literal or identifier inside `<script>`) | `${x}` — HTML escaping does not protect a JS context | `${x?js_string}` |
-| Test a captured block | `c != ''`, `c = ''` | `c?has_content`, `!c?has_content` |
-| Pass a bundle of attributes to a macro | `<#assign p = 'title="x"'>` | `<#assign p>title="x"</#assign>` |
-
-Why the capture: under auto-escaping a block capture is *markup* (already-safe HTML) and a string literal is
-not — a string holding HTML gets escaped a second time when a macro prints it. Escaping through a captured
-`<#outputformat "HTML">` block is what `?html` did, and it parses under both settings.
-
-HTML built on the Java side cannot be told apart from text by the template. Skin templates run with an undefined
-output format and print the value as it is — do not add `?no_esc` there, it is refused.
-
-Do **not** put `<#ftl output_format="HTML" auto_esc=true>` at the top of plugin templates as a migration
-vehicle: a non-migrated caller feeding a migrated macro double-escapes, and nothing catches it.
+HTML auto-escaping is always on: write every value as `${x}`, never `?html`, `<#noautoesc>` or `<#outputformat>`.
+What to write in a URL, a script, a style or a macro `params`, and when `?no_esc` is allowed:
+`rules/freemarker-escaping.md`.

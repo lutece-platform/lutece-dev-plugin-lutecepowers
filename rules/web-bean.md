@@ -165,10 +165,11 @@ default) passes every request parameter through `XSSSanitizerService.sanitize`, 
   one closed (`a<b` → `a<b></b>`).
 
 Never escape a parameter again in Java (a v7 `replace( "&", "&amp;" )` or `StringEscapeUtils.escapeHtml*` encodes
-twice: `&amp;amp;` in the database, a broken link on screen) (WB11), and do not add `?html` in the template for a
-value that came from a request. A field that must hold the raw text (a URL, a pattern, code) reads
-`StringEscapeUtils.unescapeHtml4( request.getParameter( … ) )`, as core `SecurityHeaderJspBean` does. A servlet or a
-REST resource is outside the filter and receives raw parameters.
+twice: `&amp;amp;` in the database, a broken link on screen) (WB11). The template escapes at output
+(`rules/freemarker-escaping.md`): a filtered parameter shown as is is encoded twice (`"` displays as `&#34;`), which
+is why the filter is removed together with always-on auto-escaping; validate each field instead. A field that must
+hold the raw text (a URL, a pattern, code) reads `StringEscapeUtils.unescapeHtml4( request.getParameter( … ) )`, as
+core `SecurityHeaderJspBean` does. A servlet or a REST resource is outside the filter and receives raw parameters.
 
 ## Errors from a view
 

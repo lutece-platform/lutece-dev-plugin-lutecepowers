@@ -67,31 +67,11 @@ Use exclusively Bootstrap 5 utility classes and components. No custom CSS unless
 
 Never `<#if errors?size gt 0>` or `<#list errors as error>` without the `!` default.
 
-## Auto-escaping — write templates that render the same in both modes
+## Auto-escaping
 
-The core reads `service.freemarker.templateAutoEscape` (default `false`, `FreeMarkerTemplateService`). A plugin
-template has to render the same with the property at `true` and at `false`, and four built-ins do not: `?html` and `?xhtml` are a **ParseException** when the property is `true`,
-`?no_esc` and `?esc` when it is `false` — the template does not load at all.
-
-| Goal | Do not write | Write |
-|---|---|---|
-| Print HTML unescaped | `${x?no_esc}` | `<#noautoesc>${x}</#noautoesc>` |
-| Escape explicitly | `${x?html}`, `${x?esc}` | `<#outputformat "HTML">${x}</#outputformat>` |
-| Escape inside a macro argument (a directive cannot sit in a string) | `params='title="${x?html}"'` | capture first: `<#assign p><#outputformat "HTML">title="${x}"</#outputformat></#assign>` then `params=p` |
-| URL-encode a value | `${x?url}` — **throws at render time**: the Lutece FreeMarker configuration sets no `url_escaping_charset` nor `output_encoding` (`AbstractFreeMarkerTemplateService` calls `setNumberFormat`, `setOutputFormat`, `setAutoEscapingPolicy`… and neither of those two) | `${x?url('UTF-8')}` |
-| Interpolate a value into JavaScript (string literal or identifier inside `<script>`) | `${x}` — HTML escaping does not protect a JS context | `${x?js_string}` |
-| Test a captured block | `c != ''`, `c = ''` | `c?has_content`, `!c?has_content` |
-| Pass a bundle of attributes to a macro | `<#assign p = 'title="x"'>` | `<#assign p>title="x"</#assign>` |
-
-Why the capture: under auto-escaping a block capture is *markup* (already-safe HTML) and a string literal is
-not — a string holding HTML gets escaped a second time when a macro prints it. Escaping through a captured
-`<#outputformat "HTML">` block is what `?html` did, and it parses under both settings.
-
-HTML built on the Java side cannot be told apart from text by the template. Skin templates run with an undefined
-output format and print the value as it is — do not add `?no_esc` there, it is refused.
-
-Do **not** put `<#ftl output_format="HTML" auto_esc=true>` at the top of plugin templates as a migration
-vehicle: a non-migrated caller feeding a migrated macro double-escapes, and nothing catches it.
+HTML auto-escaping is always on: write every value as `${x}`, never `?html`, `<#noautoesc>` or `<#outputformat>`.
+What to write in a URL, a script, a style or a macro `params`, and when `?no_esc` is allowed:
+`rules/freemarker-escaping.md`.
 
 ## i18n resolution order
 
