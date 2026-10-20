@@ -71,10 +71,17 @@ ends the string).
 
 ## Rich text
 
-- A rich text value is stored as its editor produces it: no conversion to HTML on save, no escaping on input.
-- It is rendered only by `${richText( x! )}`. `RichTextContentService` picks the parser (`IRichTextContentParser` CDI
-  beans) from the prefix of the stored content; content without a prefix is HTML and is sanitized. A new editor format
-  is a new parser, never a template change.
+- Stored as HTML: an editor with another format converts it on save and keeps its source apart if it needs it for
+  editing. Older contents in another format: a one-time conversion script, or a fallback parser chosen by the prefix
+  of the content (`IRichTextContentParser`, such as `BbcodeRichTextContentParser`, inactive until
+  `editors.parser.bbcode.richTextPrefix` is set). No escaping on input.
+- Each consumer reads it through `RichTextContentService`:
+
+| Consumer | Write |
+|---|---|
+| Page or HTML mail rendered by a template | `${richText( x! )}`, never `?no_esc` |
+| HTML mail or notification whose model is built in Java | `RichTextContentService.getMarkup( x )` (`HtmlMarkup.of( getContent( x ) )`: sanitized HTML, prefix handled) |
+| Text consumer: SMS, subject, plain text mail, notification status, marker of a text notification | `RichTextContentService.getText( x )`: plain text, one line per paragraph, entities decoded; a string, escaped again if it goes back into HTML |
 
 ## HTML from Java
 
