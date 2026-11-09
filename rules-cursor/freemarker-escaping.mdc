@@ -81,6 +81,11 @@ ends the string).
 | HTML mail or notification whose model is built in Java | `RichTextContentService.getMarkup( x )` (`HtmlMarkup.of( getContent( x ) )`: sanitized HTML, prefix handled) |
 | Text consumer: SMS, subject, plain text mail, notification status, marker of a text notification | `RichTextContentService.getText( x )`: plain text, one line per paragraph, entities decoded; a string, escaped again if it goes back into HTML |
 
+- The sanitizer keeps an `id` of the content as `user-content-<id>` (a letter, then up to 63 letters, digits, `-`,
+  `_`; any other value is removed), and an anchor link `href="#<id>"` follows it. An id written by an author could
+  otherwise take the name of an element or a global the page and its scripts use (DOM clobbering). A script or a link
+  of the page that targets an anchor of a rich content writes the prefixed id.
+
 ## HTML from Java
 
 - `HtmlMarkup.of( strHtml )`: HTML the application renders (a processed template, a fragment built from escaped
@@ -102,6 +107,10 @@ ends the string).
   title or a default label is text: its value holds no entity and no tag, it is escaped where it is written. Write the
   character: `labelAll=<All>`, not `&lt;All&gt;`; a no-break space, not `&nbsp;`. A `#dskey{…}` or `#i18n{…}` in it is
   replaced after rendering: reword it without braces.
+- A model key is never named like a core macro (`code`, `messages`, `icon`, `link`, `button`…): the macro libraries
+  are included in the main namespace, where a macro hides the model value of the same name. `${code}` then fails
+  ("evaluated to a macro"), `code??` is always true and `messages?has_content` always false. Prefix the key
+  (`state_code`, `import_messages`).
 - Admin and site messages (`AdminMessageService`, `SiteMessageService`): the arguments are escaped before the i18n
   message is formatted. An argument that is HTML the application built is a `MessageHtml.of( strHtml )`
   (`fr.paris.lutece.portal.service.message.MessageHtml`, `Serializable`); `AdminMessageService.getFormattedList` returns

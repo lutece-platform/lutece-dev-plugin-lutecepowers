@@ -83,6 +83,11 @@ ends the string).
 | HTML mail or notification whose model is built in Java | `RichTextContentService.getMarkup( x )` (`HtmlMarkup.of( getContent( x ) )`: sanitized HTML, prefix handled) |
 | Text consumer: SMS, subject, plain text mail, notification status, marker of a text notification | `RichTextContentService.getText( x )`: plain text, one line per paragraph, entities decoded; a string, escaped again if it goes back into HTML |
 
+- The sanitizer keeps an `id` of the content as `user-content-<id>` (a letter, then up to 63 letters, digits, `-`,
+  `_`; any other value is removed), and an anchor link `href="#<id>"` follows it. An id written by an author could
+  otherwise take the name of an element or a global the page and its scripts use (DOM clobbering). A script or a link
+  of the page that targets an anchor of a rich content writes the prefixed id.
+
 ## HTML from Java
 
 - `HtmlMarkup.of( strHtml )`: HTML the application renders (a processed template, a fragment built from escaped
