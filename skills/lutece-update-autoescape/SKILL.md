@@ -1,6 +1,6 @@
 ---
 name: lutece-update-autoescape
-description: "Use when migrating a Lutece plugin, module or library to the always-on FreeMarker auto-escaping (LUT-33153): templates that use ?html, noautoesc or a params string, HTML built in Java that now prints as text, values written in scripts, FreeMarker models stored in the database, and the guard test that keeps the artifact migrated. One artifact at a time; the escaping contract is rules/freemarker-escaping.md. Triggers on 'auto-escaping', 'autoescape', 'auto-échappement', '?no_esc', '?html', 'HTML displayed as text', 'HTML affiché en texte', 'migrate escaping', 'migrer l'échappement', 'LUT-33153'."
+description: "Use when migrating a Lutece plugin, module or library to the always-on FreeMarker auto-escaping (LUT-33153): templates that use ?html, noautoesc or a params string, HTML built in Java that now prints as text, values written in scripts, FreeMarker models stored in the database, and the guard test that keeps the artifact migrated; also when a migrated branch has to take in the new commits of develop. One artifact at a time; the escaping contract is rules/freemarker-escaping.md. Triggers on 'auto-escaping', 'autoescape', 'auto-échappement', '?no_esc', '?html', 'HTML displayed as text', 'HTML affiché en texte', 'migrate escaping', 'migrer l'échappement', 'rebase autoescape', 'LUT-33153'."
 metadata:
   summary: "Migrate a plugin to auto-escaping."
 ---
@@ -179,6 +179,13 @@ python3 ${LUTECEPOWERS_ROOT}/tools/autoescape/params_codemod.py --check-guards -
 Report: the inventory, what each step changed, the whitelist entries with their reasons, the upgrade script, and what
 is left with its reason. A defect found on the way that is not an escaping one is a separate change: one cumulative
 patch per defect, each on top of the previous one, each for its own ticket.
+
+## 9. Keeping the branch on top of develop
+
+Until it is merged, a migrated branch takes in develop by a rebase the user asks for: develop's code wins each
+conflict and the commit's intent is applied to it again, then what develop added is migrated in a follow-up commit.
+The resolution per kind of commit, the checks after the rebase and the SQL and commit pitfalls are
+[reference/rebase-on-develop.md](reference/rebase-on-develop.md).
 
 ## Not in this skill
 
