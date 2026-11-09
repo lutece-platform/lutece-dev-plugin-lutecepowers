@@ -50,7 +50,9 @@ From each sink back to its sources, and from each source the change adds forward
    it becomes, the `data-*` attribute a script reads again.
 4. **Exit**: the template context (step 1 of `lutece-template-xss`), a message argument (escaped) or URL (not
    checked), a mail body and its links, a redirect, a template source. A rendered page given again as template
-   source runs the FreeMarker written in its data.
+   source runs the FreeMarker written in its data. An `id` or a `name` written by data can shadow an element or a
+   global a script reads (DOM clobbering): rich text gets the `user-content-` prefix (`rules/freemarker-escaping.md`),
+   any other id built from data needs the same care.
 
 Write the flow as a chain of `FILE:LINE` from source to sink. A flow cut by a check (a whitelist, a number parse,
 an enum lookup, a rights check before the action) stops there: name the check.
@@ -103,6 +105,11 @@ performance never share a commit).
 Per finding: title, severity and reason, status (**reproduced** with the test or page, or **hypothesis**), the flow
 `FILE:LINE → … → FILE:LINE`, the fix, the rule section. Then the Semgrep findings judged false positives, each with
 its reason (a check in a called method, a server-built URL).
+
+The report goes to the user, not to a public place. A vulnerability is tracked in a private ticket when the tracker
+allows it; a public ticket, a commit message or a pull request describes the defect as the behaviour it corrects
+(an encoding, a missing check), never the payload nor the way to exploit it. Ask the user before writing anywhere
+public.
 
 ## Not in this skill
 

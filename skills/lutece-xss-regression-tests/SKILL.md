@@ -41,6 +41,8 @@ marker provider).
 - Template paths are relative to the module root (`webapp/WEB-INF/templates`), the working directory of the tests.
 - `HtmlAttributesMethod( true )` is the strict mode: a refused `params` name fails the rendering, as with
   `portal.template.params.strict=true`.
+- A render test that came with develop and builds a bare `Configuration` tests another escaping than the application's:
+  give it the same configuration and shared variables before trusting its result (`rules/testing.md`, render test).
 
 ## 3. Pick the payloads
 
@@ -67,7 +69,9 @@ proves the fix does not break the page.
   both.
 - Sanitized output (`richText()`, `getMarkup`): never an exact string. The policy adds `rel`, writes `=` as `&#61;` in
   a URL, closes `<img />`, and its allowed classes, roles and iframe hosts change with the core and
-  `portal.sanitizer.iframe.allowedHosts`. Select the kept tags, the removed attributes and the decoded `href`.
+  `portal.sanitizer.iframe.allowedHosts`. Select the kept tags, the removed attributes and the decoded `href`. An `id`
+  of the content comes out as `user-content-<id>`, and `href="#<id>"` as `href="#user-content-<id>"`
+  (`rules/freemarker-escaping.md`, rich text): assert the prefixed form and the absence of the bare one.
 - A refused `params` name: `assertThrows( TemplateException.class, ( ) -> render( … ) )`.
 - JUnit 5 `@Test` on each method; in a `LuteceTestCase`, no `test` prefix on a parameterized method
   (`rules/testing.md`).
