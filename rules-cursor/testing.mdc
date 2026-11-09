@@ -131,10 +131,13 @@ the sanitizer (`richText()`, `getMarkup`) is not stable text (added `rel`, `=` w
 attribute values on the parsed DOM (Jsoup), and the escaping on the raw HTML. Run it with
 `portal.template.params.strict=true`, so a refused `params` name fails.
 
-A render test that builds its own `Configuration` sets what `AbstractFreeMarkerTemplateService` sets: the
-incompatible-improvements level `VERSION_2_3_35` (the version of the FreeMarker jar), the HTML output
-format with `ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY`, `setNumberFormat( "0.######" )` and
-`setURLEscapingCharset( "UTF-8" )` (without it `?url` fails). A test that goes through an MVC bean
+A render test that builds its own `Configuration` (no Lutece context) sets what `AbstractFreeMarkerTemplateService`
+and `AppTemplateService` set, or it tests another escaping than the application's: the incompatible-improvements level
+`VERSION_2_3_35` (the version of the FreeMarker jar), the HTML output format with
+`ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY`, `setNumberFormat( "0.######" )`, `setURLEscapingCharset( "UTF-8" )`
+(without it `?url` fails), and the shared variables the templates call: `richText` (`RichTextContentMethod`),
+`htmlAttributes` (`new HtmlAttributesMethod( true )`, strict). The core macros come from the exploded webapp
+(`tools/ensure-exploded.sh`), loaded after the artifact's templates. A test that goes through an MVC bean
 (`processController`) needs `hibernate-validator` and `expressly` in test scope; a `Question` of plugin-forms it
 creates sets `columnTitle` (`forms_question.column_title` is `NOT NULL`). An artifact without tests adds
 `library-lutece-unit-testing` (POM Dependency above); when the enforcer then reports two versions of
