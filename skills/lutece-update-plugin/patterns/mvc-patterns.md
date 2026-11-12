@@ -102,15 +102,18 @@ Policy and mechanism: `rules/web-bean.md` § CSRF Policy. Migration steps for a 
 2. Remove `SecurityTokenService.MARK_TOKEN` puts, `getSecurityTokenService().getToken()/validate()`, `_securityTokenService` injection and `SecurityTokenService.getInstance()`.
 3. Make sure each form view and its action share the same constant value (`VIEW_CREATE = ACTION_CREATE = "createItem"`), or set `@View(securityTokenAction = ACTION_X)`.
 4. Confirm dialogs: `@View(value = VIEW_CONFIRM_REMOVE, securityTokenAction = ACTION_REMOVE)` redirecting to `AdminMessageService.getMessageUrl(..., TYPE_CONFIRMATION)`; the remove `@Action` needs nothing.
-5. POST actions that cannot carry a form token (external clients, imports validated otherwise): `@Action(value = ACTION_X, securityTokenDisabled = true)`. GET requests are never filtered.
+5. `@Action(value = ACTION_X, securityTokenDisabled = true)` only on an action that changes nothing (an AJAX read), never on one that changes state. An action requested by GET follows `lutece.mvc.action.getPolicy` (`rules/web-bean.md`).
 6. Templates: remove `<input type="hidden" name="token" ...>`; the core injects `_csrftoken` into every `<form>`.
-7. One screen, several forms posting different actions: a page carries the token of **one** name, its view's
+7. One screen, several forms posting different actions: the page carries the token of **one** name, its view's
    `securityTokenAction` or else the view name (`SecurityTokenHandler.handleToken`), and the filter checks a POST
-   against the action it names (`SecurityTokenFilterAdmin`). Only the form whose action has that name passes; the
-   `securityTokenAction` of an `@Action` changes nothing to the check. Give each other action its own confirmation
-   view (`@View( securityTokenAction = ACTION_Y )`, the core's pattern), or post them all to one dispatch action named
-   like the token. A dispatch action branches on a parameter only one of the forms sends, and every form of the page
-   posts `action=` that name:
+   against the token name of the action it names (`SecurityTokenHandler.resolveTokenAction`). An action posted from a
+   list declares a shared token, `@Action( value = ACTION_Y, securityTokenAction = TOKEN_Y )`; the view puts
+   `getSecurityTokenService( ).getToken( request, TOKEN_Y )` in the model and each form posts it as `_csrftoken`,
+   beside the page token (core `SecurityHeaderJspBean`, `manage_security_headers.html`). The `@Controller` declares
+   `securityTokenEnabled = true` and its `controllerPath` is the real path of the JSP: the actions are registered
+   under that name. Otherwise give each other action its own confirmation view (`@View( securityTokenAction =
+   ACTION_Y )`), or post them all to one dispatch action named like the token. A dispatch action branches on a
+   parameter only one of the forms sends, and every form of the page posts `action=` that name:
    ```java
    @View( value = VIEW_MANAGE_ASSIGNATIONS, securityTokenAction = ACTION_UPDATE_ASSIGNATIONS )
    public String getManageAssignations( HttpServletRequest request ) { … }
@@ -204,12 +207,13 @@ xmltransformer is absent.
 ## 11. Portlet JspBean — the plugin carries its own CSRF token
 
 The automatic filter of §7 only sees MVC controllers. A `PortletJspBean` has no `@Controller`,
-no `@Action`, no `@View`, so nothing protects its mutations, and the core's own
-`create_portlet.html` / `modify_portlet.html` render a bare `<form>` with no token. Most v7
-portlet plugins therefore have none at all, and a bench proves it in one line: a GET on
-`DoCreatePortletXxx.jsp` with the right parameters creates the portlet.
+no `@Action`, no `@View`. The common portlet form (`create_portlet.html`, `modify_portlet.html`)
+posts a `_csrftoken`, the model value `portlet_token` set by `getCreateTemplate` / `getModifyTemplate`,
+checked by `PortletJspBean.setPortletCommonData`. A plugin with its own portlet form (not the common
+template) posts that token as `_csrftoken` too. The token is bound to the template name: the bean still
+checks the page rights (`rules/web-bean.md`, Access).
 
-**The plugin can close it alone.** Its `create_specific` / `modify_specific` template is
+**The plugin's own token**, for its other mutations and its specific part. Its `create_specific` / `modify_specific` template is
 included *inside* the core form, and `getCreateTemplate( pageId, typeId, model )` /
 `getModifyTemplate( portlet, model )` take a model. Checked by `CS01`.
 
