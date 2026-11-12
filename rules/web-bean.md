@@ -17,7 +17,7 @@ paths:
 | Attribute | Required | Meaning |
 |---|---|---|
 | `controllerJsp` | yes | JSP file name, e.g. `"ManageTasks.jsp"` |
-| `controllerPath` | yes | JSP folder, e.g. `"jsp/admin/plugins/myplugin/"` |
+| `controllerPath` | yes | JSP folder, e.g. `"jsp/admin/plugins/myplugin/"`: the real folder of the JSP, the core registers the actions under `controllerPath + controllerJsp` and matches it with the requested path |
 | `right` | yes | Admin right code checked by `init()`, e.g. `"MYPLUGIN_MANAGEMENT"` |
 | `pageTitleProperty` / `pageTitleI18nKey` | no | Default page title |
 | `pagePathI18nKey` | no | Default page path |
@@ -95,11 +95,27 @@ View and action constants share the same value for a given form: `VIEW_CREATE_EN
 
 `BindingResult` API (`mvc/binding/BindingResult.java`): `isFailed()`, `getAllMessages()`, `getAllErrors()`, `getBindingErrors()`, `getValidationErrors()`, `getErrors(param)`. Each `ParamError` exposes `getMessage()` and `getParamName()`. No `hasErrors()` / `getDefaultMessage()` (Spring names).
 
-## Workgroups — a row loaded by its id is checked
+## Access — an action checks again what its view filters
 
-When the listing filters by workgroup (`AdminWorkgroupService.getAuthorizedCollection`), every view and action that loads
-one of those rows by its id checks it too, `AdminWorkgroupService.isAuthorized( resource, (User) getUser( ) )`, and
-refuses otherwise: the listing hides the row, the id typed in the url still opens it (WG01).
+A view that hides rows or choices does not restrict the request: every view and action that loads an object by its id,
+or receives a value, checks it again on the server and refuses otherwise.
+
+- Workgroup: when the listing filters by workgroup (`AdminWorkgroupService.getAuthorizedCollection`), each row loaded
+  by its id is checked, `AdminWorkgroupService.isAuthorized( resource, (User) getUser( ) )` (WG01).
+- RBAC permission on the object: `RBACService.isAuthorized( … )`; for a page,
+  `isAuthorizedAdminPage( nIdPage, PageResourceIdService.PERMISSION_MANAGE, user )` (`IPageService`).
+- User level: an action on a user or a right applies the level rules its view applied (core `RightJspBean`).
+- Every submitted value (right, user, workgroup, class name) is one the form offered: compare it with the list the view
+  built, never trust an id or a list from the request.
+
+The CSRF token proves the form came from the application, not that the user may act on the object.
+
+## Request values parsed defensively
+
+A malformed or unknown value answers a page or an `AdminMessage`, never a 500: parse with
+`NumberUtils.toInt( strId, default )` (commons-lang3), check the loaded object is not null, then answer as in Errors from
+a view below. An `Integer.parseInt` or a dereference on a missing row turns a typing error into a
+`NumberFormatException` or a `NullPointerException`.
 
 ## CSRF Policy — `securityTokenEnabled = true` (single source of truth)
 
@@ -107,9 +123,11 @@ Set `securityTokenEnabled = true` on every `@Controller` (JspBean and XPage). Th
 
 What the core does (`SecurityTokenHandler`, `SecurityTokenFilterAdmin`, `SecurityTokenFilterSite`, `AppTemplateService`):
 - **Generation**: on each `@View` (and default view) a token is generated for the action named by `@View.securityTokenAction`, or by the view value when the attribute is empty. `getPage()`/`getXPage()` put it in the model under `_csrftoken` and `AppTemplateService` injects `<input type="hidden" name="_csrftoken">` into every `<form ...>` of the rendered template. Templates need NOTHING.
-- **Validation**: the filter validates the token of every POST `@Action` of the controller. GET/HEAD requests are never filtered, so state-changing actions MUST be POST forms. Invalid token → `AccessDeniedException`.
+- **Validation**: the filter validates the token of every `@Action` of the controller. A missing or invalid token is answered 403 (page "Operation refused") with a WARN of the logger `lutece.security`.
+- **Action without POST**: an `@Action` requested by GET or HEAD follows `lutece.mvc.action.getPolicy` (`lutece.properties`): `log` by default (token checked, WARN naming the controller, the action and the referer), `refuse` answers 405. State-changing actions are POST forms.
 - **Confirm dialogs**: `@View( value = VIEW_CONFIRM_REMOVE, securityTokenAction = ACTION_REMOVE )` generates the token for the remove action; `AdminMessageService` / `SiteMessageService` confirmation pages pick it up from the session.
-- **Opt-out per action**: `@Action( value = ACTION_X, securityTokenDisabled = true )` — only for actions that do not change state (AJAX reads, imports validated otherwise).
+- **Shared token for a list**: an action posted from a list (one form per row, several forms on one page) declares `@Action( value = ACTION_X, securityTokenAction = TOKEN_X )`; the view puts `getSecurityTokenService( ).getToken( request, TOKEN_X )` in the model and each form posts it as `_csrftoken`, beside the page token the core injects (core `SecurityHeaderJspBean`, `manage_security_headers.html`).
+- **Opt-out per action**: `@Action( value = ACTION_X, securityTokenDisabled = true )` — only for actions that do not change state (AJAX reads). Never on an action that changes state.
 
 ```java
 @View( value = VIEW_CONFIRM_REMOVE_TASK, securityTokenAction = ACTION_REMOVE_TASK )
@@ -130,19 +148,16 @@ public String doRemoveTask( HttpServletRequest request )
 
 **Blind spots of the automatic token**: write the controller around them and
 cover each one with a negative e2e scenario:
-- **An `@Action` also runs on GET, unvalidated: a core defect.** `SecurityTokenHandler` exempts GET, HEAD, TRACE and
-  OPTIONS (`ALLOWED_METHODS`) while `processController` dispatches the action whatever the method, so
-  `ManageX.jsp?action=removeX&id=1` in a link or an `<img>` deletes. The core owns the fix: never add a GET guard or a
-  method check in the plugin. Every mutation stays a POST form (a link goes to a confirmation `@View`, never to the
-  action), the negative e2e scenario that forges the GET carries `core_defect:`, and the hand-over lists it as a core
-  defect not handled.
+- **An `@Action` reached by a link**: with `getPolicy=log` it runs when the link carries a valid token. Every
+  mutation stays a POST form (a link goes to a confirmation `@View`, never to the action); never add a method check
+  in the plugin, the policy is the core's.
 - **A `@View` never calls a `do*` `@Action` of its bean** (MV05): a view is a GET, the filter checks only the action
   the request names, so the write runs unvalidated, and a crawler or a link preview triggers it. A view with nothing
   to show (an entry type without creation screen, a workflow action without form) redirects to an
   `AdminMessage.TYPE_CONFIRMATION` (FO: `SiteMessage.TYPE_CONFIRMATION`) whose form posts the action with its token.
 - **One token per rendered view**: `@View.securityTokenAction` names a single action. A screen with several mutations
-  (move, copy, enable per row) routes them through one dispatching action posted with an operation field, or through
-  confirmation views, each carrying its own token.
+  (move, copy, enable per row) shares a token (`@Action.securityTokenAction`, above), routes them through one
+  dispatching action posted with an operation field, or through confirmation views, each carrying its own token.
 - **The token is injected into every `<form>`, GET ones included** (pagination selects, search forms): it then lands
   in URLs and access logs. Keep search and pagination forms out of pages that issue a mutation token, or accept and
   say so.
@@ -150,7 +165,13 @@ cover each one with a negative e2e scenario:
   so `action=`/`view=` must be hidden fields of the form, not in its `action` URL, and one token exists per view:
   one form, one action; a secondary button goes through a confirmation view.
 
-Forbidden with `securityTokenEnabled = true`: `SecurityTokenService.MARK_TOKEN` in the model, `getToken()`, `validate()`, `@Inject SecurityTokenService` in the bean. Keep them ONLY in non-MVC beans (no `@Controller`), where `getSecurityTokenService()` (inherited from `AdminFeaturesPageJspBean`) is the accessor.
+Forbidden with `securityTokenEnabled = true`: `SecurityTokenService.MARK_TOKEN` in the model, `validate()`, `@Inject SecurityTokenService` in the bean, `getToken()` except for a shared token named by `@Action.securityTokenAction`. Keep them ONLY in non-MVC beans (no `@Controller`), where `getSecurityTokenService()` (inherited from `AdminFeaturesPageJspBean`) is the accessor.
+
+A portlet bean (`PortletJspBean`, no `@Controller`): the common portlet form (`create_portlet.html`,
+`modify_portlet.html`) posts a `_csrftoken`, the model value `portlet_token`, checked by
+`PortletJspBean.setPortletCommonData`. A plugin with its own portlet form (not the common template) posts that token
+as `_csrftoken`; its other mutations carry their own token (`skills/lutece-update-plugin/patterns/mvc-patterns.md`
+§11).
 
 ## Request parameters arrive sanitized
 
@@ -178,6 +199,12 @@ alert-message handler). From a `@View` the message is lost: the next page shows 
 (unknown or non-numeric id) answers an `AdminMessage` of type STOP (`redirect( request,
 AdminMessageService.getMessageUrl( request, key, AdminMessage.TYPE_STOP ) )`); an action that refuses its input
 uses `addError` + `redirectView` back to the form.
+
+## Unit tests of a JspBean
+
+A test registers a user before calling a view or an action: `AdminUserUtils.registerAdminUserWithRight( request, new
+AdminUser( ), RIGHT_X )` (library-lutece-unit-testing) then `bean.init( request, RIGHT_X )`, as core
+`RightJspBeanTest` does.
 
 ## Pagination (list views)
 
