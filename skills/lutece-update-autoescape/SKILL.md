@@ -53,7 +53,8 @@ Write the inventory down (file, line, what, planned fix) before changing anythin
   `href='Page.jsp?a=1&amp;b=2'` → `href='Page.jsp?a=1&b=2'`, `label='&#8722;'` → `label='−'`, `&nbsp;` → U+00A0,
   `&#39;` → `\'`. The HTML text of the template itself is not escaped and keeps its entities.
 - A block capture `<#assign x>…</#assign>` is markup: `x?trim`, `x == 'a'`, `x?js_string` fail at render time. Assign an
-  expression (`<#assign x = "…">`) or compare `x?markup_string`.
+  expression (`<#assign x = "…">`) or compare `x?markup_string`. A macro parameter that accepts a string or markup
+  is tested with `?is_markup_output` before any string built-in (`rules/freemarker-escaping.md`, HTML from Java).
 
 ## 3. `params` codemod
 
@@ -105,6 +106,11 @@ when the model is built, never kept in a session object. Each marked value gets 
 ## 5. Scripts
 
 - A value in a JavaScript string of a `<script>` element: `'${x?js_string?no_esc}'`; a number `${n?c}`. TD63 lists them.
+  `?c` on a string writes a quoted `"0"`: a number that may be held as a string (a request parameter, a
+  `List<String>`) is `${n?number?c}`.
+- Text inserted into an editor by a script (`insert_into_element` mode 2): `'${text?js_string?no_esc}'`, never a
+  hidden `<div>` read back by the script. Mode 1 (who escapes, the core or the plugin) is an open point: leave it as it
+  is and say so in the report.
 - `#i18n{key}` in a `<script>` is replaced after rendering, unescaped, and a French apostrophe ends the string: write
   `'${i18n('key')?js_string?no_esc}'`.
 - A value inside a backtick template literal: `?js_string` escapes neither `` ` `` nor `${`; rewrite it as a quoted
@@ -130,7 +136,8 @@ on the sites that already hold it.
 Copy the core guard test `FreeMarkerAutoEscapeTest` (lutece-core, `src/test/java/fr/paris/lutece/portal/service/template/`)
 as `<Plugin>TemplatesAutoEscapeTest` under the plugin's `src/test/java/…/web/`, every test method kept. Replace its
 `UNESCAPED_ALLOWED` with this artifact's own `?no_esc` values, one entry per reason, the reason written above it. An
-entry is a review item: prefer a `HtmlMarkup` in Java to a new one. Add the plugin-side check
+entry is a review item: prefer a `HtmlMarkup` in Java to a new one. An i18n label holding an entity (`&laquo;` in
+the paginator labels) is written `?no_esc` and gets an entry. Add the plugin-side check
 `testNoEntityInMacroArguments` (an entity `&name;`, `&#n;` or `&#xh;` in a quoted macro argument is escaped twice), as
 written in the guard test of module-mylutece-database (`MyLuteceDatabaseTemplatesAutoEscapeTest`). The checks it must
 hold: `rules/testing.md`, escaping guard test.
