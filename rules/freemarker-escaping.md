@@ -31,7 +31,7 @@ auto-escaping (LUT-33153).
 | Whole URL from data (`href`, `src`, `action`, `formaction`, `location`) | `href="${safeUrl(x)}"` | `${x}`: `javascript:` survives HTML escaping |
 | CSS `url()` | `style="background-image:url('${cssUrl(x)}')"` | any other data in `style` or `<style>`: use a class |
 | JavaScript string inside `<script>` | `'${x?js_string?no_esc}'`, `"${x?json_string?no_esc}"` | `${x}`, `${x?js_string}` (the entities stay literal in a script) |
-| Number in a script or an attribute | `${n?c}` | `${n}`: the decimal separator follows the locale |
+| Number in a script or an attribute | `${n?c}`; `${n?number?c}` when the value may be a string (a request parameter, a `List<String>` from Java) | `${n}`: the decimal separator follows the locale; `${s?c}` on a string writes a quoted `"0"` |
 | JSON for a script | a JSON endpoint, or `data-x="${json}"` read with `JSON.parse( el.dataset.x )` | a JSON string written in `<script>` with `?no_esc` |
 | Behaviour on an element | `data-lutece-action`, or a listener in the plugin's JS file | `onclick="…"`, `href="javascript:…"` |
 | Rich text entered by a user | `${richText(x)}`: sanitized at render time | `${x?no_esc}` |
@@ -42,6 +42,9 @@ auto-escaping (LUT-33153).
 space and control characters when it reads the scheme; anything else returns the fallback. `cssUrl( url )` returns
 `''` for a URL holding a quote, a parenthesis, a backslash, a space or `< >`.
 
+A list of day numbers held as strings, written as numbers in a script:
+`const days = [<#list days as d>${d?number?c},</#list>];`.
+
 ## Escape hatches
 
 - Never write `<#noautoesc>`, `<#outputformat>`, `<#ftl output_format=… auto_esc=…>`, `<#escape>`, `<#noescape>`,
@@ -49,6 +52,8 @@ space and control characters when it reads the scheme; anything else returns the
 - `?no_esc` is written only as `?js_string?no_esc` or `?json_string?no_esc` inside a `<script>` element, or on a value
   listed with its reason in the guard test (`rules/testing.md`). Each listed value is a review item: prefer
   `HtmlMarkup` in Java to a new entry.
+- An i18n label that holds an entity (`&laquo;` in the paginator labels) is written `?no_esc` and listed, with its
+  reason, in the guard test's `UNESCAPED_ALLOWED`.
 
 ## HTML from Java
 
@@ -61,6 +66,9 @@ space and control characters when it reads the scheme; anything else returns the
   is built.
 - A block capture `<#assign x>…</#assign>` is markup: its interpolations are escaped, and `?trim`, `==` and
   `?js_string` fail on it. An interpolation inside a string literal (`'a="${x}"'`) is not escaped.
+- A value that may be a string or markup (a capture, a macro parameter that accepts HTML) is tested with
+  `?is_markup_output` before any string built-in (`?starts_with`, `==`, `?trim`), as the core `button.ftl` does for
+  `buttonIcon`: `<#if p?is_markup_output>${p}<#elseif p?starts_with('<svg')>${p?no_esc}<#else>…</#if>`.
 
 ## Macro attributes: `params`
 
@@ -102,6 +110,9 @@ Any other behaviour is a listener (`addEventListener`) in the plugin's JS file.
 - Write data into the DOM through `textContent`, `value`, `setAttribute` (non-URL attribute) or
   `document.createElement`; never `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` or jQuery
   `.html( )` / `.append( string )` with data.
+- Text a script inserts into an editor (`insert_into_element` mode 2) is a JavaScript string:
+  `'${text?js_string?no_esc}'`, never a hidden `<div>` the script reads back. Who escapes the text of mode 1, the core
+  or the plugin that provides it, is an open point.
 - A `data-*` value read back by JavaScript (`dataset`, `getAttribute`) is data again: the same sinks apply, and a URL
   read from it is checked like `safeUrl()` before it reaches `location` or `href`.
 
