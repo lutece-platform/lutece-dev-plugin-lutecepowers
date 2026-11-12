@@ -63,7 +63,7 @@ Render model messages with the core macro, once per page, right after `@pageHead
 
 **`#i18n{}`, the CSRF token and the datastore keys are resolved on the rendered output**, not during FreeMarker: `AppTemplateService` calls `I18nService.localize( template.getHtml( ), locale )`, then `SecurityTokenHandler.addSecurityToken( template.getHtml( ), model )`, then `DatastoreService.replaceKeys( template.getHtml( ) )`. Two consequences:
 - **A dynamic key works**: `#i18n{myplugin.label.${item.code}}` resolves, so N near-identical fields become one `<#list>` over a `<#assign>` descriptor sequence instead of N copied blocks. The core does exactly this in `commons_site.html` (`#i18n{${column.titleKey}}`).
-- **A template never writes `_csrftoken` itself**: the token is injected into the rendered `<form>`.
+- **A template never writes the page token itself**: `_csrftoken` is injected into the rendered `<form>`. Only a shared token of a list (`@Action.securityTokenAction`) or a plugin portlet form writes its own `_csrftoken` field (`rules/web-bean.md`, CSRF Policy).
 
 ## Null Safety
 
