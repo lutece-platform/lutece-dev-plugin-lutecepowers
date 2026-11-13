@@ -86,6 +86,13 @@ python3 ${LUTECEPOWERS_ROOT}/tools/autoescape/macro_defs.py --apply webapp/WEB-I
 - The GUARD lines and the event handlers written outside macro calls: `data-lutece-action`, `data-lutece-confirm`,
   `data-lutece-fallback-src` or a listener in the plugin's JS file (`rules/freemarker-escaping.md`, behaviour without
   JavaScript in the template).
+- The other codemods and checks of `tools/autoescape/` (each takes the templates directories; the codemods change
+  files only with `--apply`, and list what they leave for review):
+  `js_strings.py` (values written in a JavaScript string get `?js_string?no_esc`), `i18n_in_scripts.py`
+  (`#i18n{…}` in a script becomes `${i18n('…')?js_string?no_esc}`), `entities_in_literals.py` (an entity in a string
+  literal of a FreeMarker tag becomes its character), `text_captures.py` (a text capture used as a string becomes a
+  string); checks only: `captures_used_as_strings.py`, `js_contexts.py`, `owasp_contexts.py` (URL, style and event
+  handler contexts that escaping alone does not cover).
 - Review `git diff`: the scripts read FreeMarker, not the intent of the call.
 
 ## 4. HTML built in Java
