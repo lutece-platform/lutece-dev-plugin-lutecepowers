@@ -15,6 +15,9 @@ What to write in each output context is `rules/freemarker-escaping.md`; the guar
 
 Migrate a consumer before its producers: HTML a component returns as a `String` (a workflow task form, a captcha, a
 dashboard, an extender) is marked by the code that puts it in the model, so the consumer's fix covers every producer.
+A producer still escapes the user values it assembles into that HTML (`rules/freemarker-escaping.md`, HTML from Java).
+An artifact without templates that only receives already rendered HTML as a `String` has nothing to migrate: say so in
+the report.
 
 `<templates>` below is the core templates directory the macros come from: the output of
 `bash ${LUTECEPOWERS_ROOT}/tools/ensure-exploded.sh .` (the assembled webapp), else
@@ -144,10 +147,16 @@ Copy the core guard test `FreeMarkerAutoEscapeTest` (lutece-core, `src/test/java
 as `<Plugin>TemplatesAutoEscapeTest` under the plugin's `src/test/java/…/web/`, every test method kept. Replace its
 `UNESCAPED_ALLOWED` with this artifact's own `?no_esc` values, one entry per reason, the reason written above it. An
 entry is a review item: prefer a `HtmlMarkup` in Java to a new one. An i18n label holding an entity (`&laquo;` in
-the paginator labels) is written `?no_esc` and gets an entry. Add the plugin-side check
-`testNoEntityInMacroArguments` (an entity `&name;`, `&#n;` or `&#xh;` in a quoted macro argument is escaped twice), as
-written in the guard test of module-mylutece-database (`MyLuteceDatabaseTemplatesAutoEscapeTest`). The checks it must
-hold: `rules/testing.md`, escaping guard test.
+the paginator labels) is written `?no_esc` and gets an entry. `SCRIPT_SNIPPETS` lists this artifact's templates written
+inside a script by their caller. Add the plugin-side extensions and methods of `rules/testing.md` (escaping guard
+test): the `.xml` and `.txt` templates, the XML declaration, `testNoEntityInMacroArguments` (as in
+`MyLuteceDatabaseTemplatesAutoEscapeTest` of module-mylutece-database), `testNoMarkupInMacroArguments`,
+`testWholeUrlsGoThroughSafeUrl`, `testQueryValuesAreUrlEncoded`, `testIdentifiersAreWrittenAsNumbers`,
+`testScriptSnippetValuesAreJavaScriptEscaped`.
+
+The guard test is red before the fix: run it on a scratch copy of the base branch
+(`git archive origin/develop | tar -x -C <scratch>`, the test copied in), never by stashing the worktree. When the
+templates are already compliant it passes there too: say so in the report.
 
 ## 8. Proof
 
@@ -166,7 +175,8 @@ python3 ${LUTECEPOWERS_ROOT}/tools/autoescape/params_codemod.py --check-guards -
 - When the project has an e2e bench, crawl the plugin's screens with the `lutece-e2e` skill.
 
 Report: the inventory, what each step changed, the whitelist entries with their reasons, the upgrade script, and what
-is left with its reason.
+is left with its reason. A defect found on the way that is not an escaping one is a separate change: one cumulative
+patch per defect, each on top of the previous one, each for its own ticket.
 
 ## Not in this skill
 

@@ -45,6 +45,10 @@ space and control characters when it reads the scheme; anything else returns the
 A list of day numbers held as strings, written as numbers in a script:
 `const days = [<#list days as d>${d?number?c},</#list>];`.
 
+`#dskey{key}` and `#i18n{key}` are replaced after the rendering (`AppTemplateService`), unescaped: in an attribute
+write `${dskey('key')}` or `${i18n('key')}`, escaped like any value; in a script string,
+`'${dskey('key')?js_string?no_esc}'`.
+
 ## Escape hatches
 
 - Never write `<#noautoesc>`, `<#outputformat>`, `<#ftl output_format=… auto_esc=…>`, `<#escape>`, `<#noescape>`,
@@ -62,6 +66,9 @@ A list of day numbers held as strings, written as numbers in a script:
   user, passed through `XSSSanitizerService` first.
 - The consumer that puts the value in the model marks it, and a test asserts the rendered output (tags kept, data
   escaped).
+- The producer of such a `String` escapes the user values it assembles into it: plugin-workflow writes the task
+  information (`getDisplayTaskInformation`) as markup (`HtmlMarkup.ofAll` in `WorkflowProvider`), so a task component
+  that concatenates a value entered by a user renders a template or escapes that value.
 - Markup (`TemplateHTMLOutputModel`) is not `Serializable`: never keep it in a session object; mark it when the model
   is built.
 - A block capture `<#assign x>…</#assign>` is markup: its interpolations are escaped, and `?trim`, `==` and
@@ -87,6 +94,9 @@ The macros write their attributes with the core function `htmlAttributes( macroA
 - A refused name: with `portal.template.params.strict=false` (production default, `config.properties`) the attribute
   is left out and a WARN names it and the template, never the value; with `true` (the `%test` profile) the rendering
   fails.
+- An argument the macro does not declare (`labelKey` on `@input`, `params` on `@code`) is taken by its
+  `deprecated...` parameter: nothing is written but an HTML comment `wrong or deprecated argument(s)`. Check the
+  `<#macro>` header.
 - Never build attributes by concatenation: `'title="' + x + '"'`, `<#assign p = 'title="${x}"'>`.
 
 ## Behaviour without JavaScript in the template

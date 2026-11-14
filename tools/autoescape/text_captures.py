@@ -160,7 +160,8 @@ for root_dir in ROOTS:
             if new != src and APPLY:
                 open(path, 'w', encoding='utf-8', newline='').write(new)
 
-print('%d capture(s) turned into expressions' % changed)
+print('%d capture(s) turned into expressions' % changed if APPLY else
+      '%d capture(s) to turn into expressions, nothing written (--apply writes them)' % changed)
 print('%d text capture(s) left for review:' % len(manual))
 for line in manual:
     print('  ' + line)

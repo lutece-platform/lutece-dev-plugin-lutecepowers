@@ -97,11 +97,38 @@ An artifact with templates carries a guard test over `webapp/WEB-INF/templates`,
   - `EVENT_HANDLER`: `(?i)(?<![\w.-])on[a-z]+\s*=\s*["'\\]|['"]on[a-z]+['"]\s*:\s*['"]`
   - `JAVASCRIPT_URL`: `(?i)javascript\s*:`
 
+The plugin copy walks `.html`, `.ftl`, `.xml` and `.txt` (the core renders every extension with the HTML output
+format), and `testNoTemplateEscapesByHand` removes the XML declaration (`<\?xml\b[^>]*\?>`) before looking for `?xml`.
+It adds these methods, on the source once FreeMarker comments are removed; `MACRO_CALL` is
+`<@[\w.]+(?:[^>"']|"[^"]*"|'[^']*')*>`:
+- `testNoEntityInMacroArguments`: no `&name;`, `&#n;` or `&#xh;` in a quoted argument of a `MACRO_CALL`
+  (`(["'])[^"']*&(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);[^"']*\1`): the macro escapes it a second time.
+- `testNoMarkupInMacroArguments`: no tag in a quoted argument of a `MACRO_CALL` (`(["'])[^"']*</?[a-zA-Z][^"']*\1`):
+  it shows as text. The markup goes in a capture (`<#assign x>…</#assign>`) given to the macro.
+- `testWholeUrlsGoThroughSafeUrl`: `(?i)(?<![\w:-])(?:href|src|action|formaction)\s*=\s*["']\$\{(?!\s*safeUrl\s*\()[^}]*\}`
+  finds nothing.
+- `testQueryValuesAreUrlEncoded`: in a `MACRO_CALL`, `[?&][\w.-]+=\$\{(?![^}]*\?(?:url|c)\})[^}]*\}` finds nothing.
+- `testIdentifiersAreWrittenAsNumbers`: each interpolation of the artifact's identifiers (`id_form`, `idFieldEntry`…)
+  ends with `?c}`, and an unquoted macro argument given one (`default_value=id_form`) ends with `?c`: the locale writes
+  `1 234`, and a selected value no longer matches its option.
+- `testScriptSnippetValuesAreJavaScriptEscaped`: a template the caller writes inside a script (the tracking code the
+  core `cConsent` macro puts in the consent platform script) is listed in `SCRIPT_SNIPPETS`, with its reason, and each
+  of its interpolations matches `\$\{[^}]*(?:\?js_string\?no_esc|\?c)\}`.
+
 **Render test**: render the template (or the bean's view) with a payload per context in the model:
 `"><svg onload=alert(1)>` in text and attributes, `javascript:alert(1)` and `JaVa\tScript:` in URLs, `</script>` and
 `'` in script strings, `)` and `expression(` in CSS. Assert on the raw HTML, never on a decoded one: `&lt;svg`
 present and no `<svg`, the refused URL replaced by the fallback; a `HtmlMarkup` value keeps its tags. Run it with
 `portal.template.params.strict=true`, so a refused `params` name fails.
+
+A render test that builds its own `Configuration` sets what `AbstractFreeMarkerTemplateService` sets: the version the
+core gets (`VERSION_2_3_0`, `AppTemplateService` calls `init` without incompatible improvements), the HTML output
+format with `ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY`, `setNumberFormat( "0.######" )` and
+`setURLEscapingCharset( "UTF-8" )` (without it `?url` fails). A test that goes through an MVC bean
+(`processController`) needs `hibernate-validator` and `expressly` in test scope; a `Question` of plugin-forms it
+creates sets `columnTitle` (`forms_question.column_title` is `NOT NULL`). An artifact without tests adds
+`library-lutece-unit-testing` (POM Dependency above); when the enforcer then reports two versions of
+`library-core-utils`, exclude it from `library-lutece-unit-testing` and keep the one the core brings.
 
 ## Naming trap: LuteceTestCase
 

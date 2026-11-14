@@ -15,7 +15,8 @@ Prevention Cheat Sheet:
                jQuery html()/append()/prepend()/before()/after()
 
 Values that cannot carry markup are skipped: ?c, ?js_string inside quotes of a handler, numbers
-built-ins, i18n keys. Usage: owasp_contexts.py <templates-dir>...
+built-ins, i18n keys. A URL that goes through safeUrl, in the interpolation or in the <#assign> of the
+variable it writes, is not a url-start. Usage: owasp_contexts.py <templates-dir>...
 """
 import os
 import re
@@ -24,6 +25,8 @@ import sys
 INTERP = re.compile(r'\$\{((?:[^{}]|\{[^{}]*\})*)\}')
 SAFE = re.compile(r'\?(c|then\(\s*\'[^\']*\'\s*,\s*\'[^\']*\'\s*\)|string\.computer|iso\w*|size|index|counter|has_content|url|url_path)\s*$')
 URL_ATTRS = 'href|src|action|formaction|data|poster|background|cite|srcset|xlink:href'
+SAFE_URL = re.compile(r'^safeUrl\s*\(')
+SAFE_URL_VAR = re.compile(r'<#(?:assign|local|global)\s+(\w+)\s*=\s*safeUrl\s*\(')
 
 
 def masked(src):
@@ -45,6 +48,7 @@ for root_dir in sys.argv[1:]:
                 continue
             path = os.path.join(root, f)
             src = masked(open(path, encoding='utf-8', errors='replace').read())
+            safe_vars = set(SAFE_URL_VAR.findall(src))
 
             def add(kind, pos, text):
                 report.append('%s:%d  %-9s %s' % (path, src[:pos].count('\n') + 1, kind, text.replace('\n', ' ')[:150]))
@@ -64,6 +68,9 @@ for root_dir in sys.argv[1:]:
                             continue
                         add('handler', base + a.start(), '%s: ${%s}' % (a.group(1), e))
                 for a in re.finditer(r'(?<![\w:-])(%s)\s*=\s*["\']\s*(\$\{(?:[^{}]|\{[^{}]*\})*\})' % URL_ATTRS, attrs, re.I):
+                    e = a.group(2)[2:-1].strip()
+                    if SAFE_URL.match(e) or e in safe_vars:
+                        continue
                     add('url-start', base + a.start(), a.group(0))
                 for a in re.finditer(r'(?<![\w:-])style\s*=\s*("[^"]*\$\{[^"]*"|\'[^\']*\$\{[^\']*\')', attrs, re.I):
                     for i in INTERP.finditer(a.group(1)):

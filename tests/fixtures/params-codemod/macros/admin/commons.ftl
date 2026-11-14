@@ -28,3 +28,6 @@
 <#macro panel class='' classExtra='' params={}>
 <div<@commonAttrs classBase='panel' class=class classExtra=classExtra params=params />><#nested></div>
 </#macro>
+<#macro code id='' class='' deprecated...>
+<pre><code><#nested></code></pre>
+</#macro>

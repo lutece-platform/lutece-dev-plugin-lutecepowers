@@ -20,7 +20,8 @@ would refuse once FreeMarker comments and `<#if>`/`<#elseif>` tags are removed.
 
 Expressions that only combine maps (`params + {…}`, `c?then({…}, {})`, `(p!{}) + {…}`) are valid and reported as
 INFO. Sub-parameters a macro declares as maps (`titleParams={}`) get the same conversion at the call, without moves.
-`addons` and `tab`, macro options and no HTML attribute, are removed with a WARN.
+`addons` and `tab`, macro options and no HTML attribute, are removed with a WARN. A map kept on a macro that declares
+no `params` (`@code`) is a WARN: `deprecated...` swallows it.
 """
 import bisect
 import argparse
@@ -531,6 +532,12 @@ def class_on_params(idx, macro, path):
     return bool(chosen) and all(d[2] for d in chosen)
 
 
+def without_params(idx, macro, path):
+    """True when the macro is known and none of its definitions declares params or attrs."""
+    chosen = chosen_defs(idx, macro, path)
+    return bool(chosen) and not any("params" in d[1] or "attrs" in d[1] for d in chosen)
+
+
 def list_templates(paths, excludes=()):
     """Every .html and .ftl file under the given files and directories, sorted, minus the excluded globs."""
     out = []
@@ -1027,6 +1034,9 @@ def process_call(t, m, path, idx, spans, opts):
         rec.update(status="refused", refusals=[{"code": r.code, "name": r.name, "suggestion": r.suggestion}
                                                for r in mr.items])
         return rec, [], None
+    if kept and without_params(idx, macro, path):
+        warns.append("the macro declares no params: " + ", ".join(e["name"] for e in kept)
+                     + " written nowhere (deprecated... swallows it)")
     if warns:
         rec["warnings"] = warns
     if only_map and not moved and not classes and len(kept) == len(entries):

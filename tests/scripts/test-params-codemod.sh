@@ -36,6 +36,7 @@ expect "pass-through, outside variables and map expressions are info" 7 "$(echo 
 expect "a class on another element suggests labelClass" 1 "$(echo "$J" | grep -c 'use labelClass if it styles that element')"
 expect "a duplicate title suggests tooltip" 1 "$(echo "$J" | grep -c 'use tooltip=')"
 expect "addons is removed with a warning" 1 "$(echo "$J" | grep -c 'addons: macro option misplaced')"
+expect "params on a macro without params is a warning" 1 "$(echo "$J" | grep -c 'declares no params: data-x written nowhere')"
 expect "a time is not moved to a numeric parameter" 1 "$(echo "$J" | grep -c 'not a number for the numeric parameter min')"
 expect "--exclude leaves a file out" 3 "$(python3 "$C" --json --exclude '*/refuse.html' --macros macros in | python3 -c "import json,sys; print(len({r['file'] for r in json.load(sys.stdin)['records']}))")"
 
