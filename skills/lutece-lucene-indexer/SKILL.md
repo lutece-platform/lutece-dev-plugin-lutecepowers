@@ -143,6 +143,11 @@ public class LuceneEntitySearchFactory
 }
 ```
 
+Lucene allows one `IndexWriter` per index: every method of the service that opens one (full indexing, incremental
+indexing, the update of one document) holds the same lock, e.g. one `static final Object` and `synchronized`
+(plugin-blog `BlogSearchService`); otherwise the second writer fails on `write.lock`. Each writer is built with the
+configured `IndexWriterConfig` (merge policy, open mode), never a bare `new IndexWriterConfig( analyzer )` on one path.
+
 In `MyPlugin.init()`, log an error when `indexInWebapp` is true or `indexPath` is under `java.io.tmpdir` (copy `FormsPlugin.warnIfIndexPathIsNodeLocal()`): both are node-local and produce one diverging index per node.
 
 ## Step 4 — Daemon
