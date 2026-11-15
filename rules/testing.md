@@ -14,11 +14,11 @@ paths:
 | Compile only (skip tests) | `mvn clean install -Dmaven.test.skip=true` |
 | Full build with tests | `mvn clean lutece:exploded antrun:run -Dlutece-test-hsql test -q` |
 
-**NEVER use `mvn test` alone** — Lutece requires `lutece:exploded` (webapp explosion) + `antrun:run` (HSQL DB setup via `-Dlutece-test-hsql`) before tests can run.
+**NEVER use `mvn test` alone** — Lutece requires `lutece:exploded` (webapp explosion) + `antrun:run` (HSQL DB setup via `-Dlutece-test-hsql`) before tests can run. Without `-Dlutece-test-hsql` the HSQL driver is missing and the database tests read 0 rows **without failing**; without `lutece:exploded` the configuration is missing (`SRCFG02000`).
 
 ## Reading the result
 
-The global-pom configures surefire with `testFailureIgnore=true`: **BUILD SUCCESS does not mean the tests pass.** The verdict comes from `target/surefire-reports/*.txt`:
+`lutece-global-pom` up to 8.0.x configures surefire with `testFailureIgnore=true`: **BUILD SUCCESS does not mean the tests pass.** From `lutece-global-pom` 8.1.0-SNAPSHOT (develop) the setting is gone and a failing test fails the build; until a project moves to that parent, the verdict comes from `target/surefire-reports/*.txt`:
 
 ```bash
 cat target/surefire-reports/*.txt | grep -h '^Tests run:' \
@@ -26,6 +26,16 @@ cat target/surefire-reports/*.txt | grep -h '^Tests run:' \
 ```
 
 Tests pass only when Failures = 0 and Errors = 0. No `target/surefire-reports/` directory means no test ran.
+
+A guard test written for a defect the artifact does not have passes on the base branch too: say so in the report,
+never weaken the base to force a red.
+
+## Before delivering a site image
+
+Start the image on a fresh, empty database of the engine it will run on (at least the target environment's, ideally
+each supported one: MariaDB, MySQL, PostgreSQL), then read the server log: the deployment message (`CWWKZ0001I` on
+Open Liberty) and no `Error instantiating plugin`. Green unit tests on HSQLDB do not prove the startup on another
+engine (`rules/sql-liquibase.md`).
 
 ## JUnit 5
 
