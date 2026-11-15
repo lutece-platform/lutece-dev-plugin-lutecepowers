@@ -76,6 +76,10 @@ Fix it in this order:
 
 Do NOT widen `excludedScopes` to silence a failure. That is the check, not the noise.
 
+A change of lutece-core that moves a library version (e.g. `library-core-utils` to 1.0.1-SNAPSHOT) moves `lutece-bom`
+in the same push: the root `pom.xml` of `lutece-platform/lutece-platform` holds it as the property
+`lutece.<artifactId>.version`. Otherwise `requireUpperBoundDeps` fails on every site built on the core `develop`.
+
 ## Diagnosing
 
 ```bash
