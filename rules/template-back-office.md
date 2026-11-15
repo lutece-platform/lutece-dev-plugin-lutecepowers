@@ -14,6 +14,12 @@ Before writing or modifying a template, ALWAYS consult:
 
 Read the `.ftl` signature before using a macro parameter. Frequent mistakes: `@alert` takes `color` (not `type`); `@aButton`/`@button` take `buttonIcon` + `title` (not `iconClass`/`labelKey`); `@formGroup`/`@input` take `mandatory` (not `required`); `@select` takes `items` (a `ReferenceList`) + `default_value`; `@radioButton`/`@checkBox` take `labelKey` (not `label`); `@input` takes `placeHolder` (not `placeholder`); there is no `@input type='richtext'` (use `type='textarea' richtext=true`).
 
+Where the core 8.1 macros write what (lutece-core develop):
+- `@checkBox orientation='switch'` writes `params` (`data-*`, `aria-*`) on the `<input>`, not on the label (core
+  ea08f3fa1): a script selecting `input[data-…]` relies on it. The vertical layout writes them on the wrapping `<div>`.
+- `@input type='hidden'` writes an `id` only when the call passes one (core 79c3d5770): pass `id=` when a script or a
+  label targets the field. A hidden field repeated per row carries no `id`, or one unique per row.
+
 ## Back-office macro bugs to work around (report upstream, do not copy the workaround into the FO)
 
 - **`@input pattern=` and `accept=` are emitted unquoted and with no leading space**: `forms/input/input.ftl` contains `<#if pattern!=''>pattern=${pattern}</#if>` and `<#if accept!='' && type='file'>accept=${accept}</#if>`, so the attribute is glued to the previous one and cannot carry a space, `"`, `'`, `` ` ``, `=` or `>`. A pattern with a space-bearing quantifier or any `accept` list breaks the tag. Pass them through `params={ "pattern": … }` until the core is fixed. The front-office twin `skin/themes/macros/forms/inputs/cInput.ftl` emits ` pattern="${pattern}"` correctly.
