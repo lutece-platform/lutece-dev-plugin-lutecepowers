@@ -20,6 +20,8 @@ auto-escaping (LUT-33153).
   JavaScript, JSON or CSS output format: nothing is HTML-escaped there, the template escapes its strings itself
   (`'${x?js_string}'`, `"${x?json_string}"`) and `?no_esc` does not apply.
 - `url_escaping_charset` is UTF-8: `${x?url}` takes no argument.
+- The FreeMarker jar is 2.3.35 (library-freemarker 2.2). The `Configuration.VERSION_2_3_0` that
+  `AbstractFreeMarkerTemplateService` passes is the incompatible-improvements level, not the version of the jar.
 
 ## What to write, per output context
 
@@ -44,6 +46,10 @@ space and control characters when it reads the scheme; anything else returns the
 
 A list of day numbers held as strings, written as numbers in a script:
 `const days = [<#list days as d>${d?number?c},</#list>];`.
+
+A default before a built-in takes parentheses: in `${x!'true'?c}` the `?c` applies to the literal and writes a quoted
+string (`&quot;true&quot;` in a script). Write `${(x!true)?c}`, or a function returning a JavaScript boolean when the
+value may be a boolean or a string (core `paginationJsFlag`, `paginationAdmin.ftl`).
 
 `#dskey{key}` and `#i18n{key}` are replaced after the rendering (`AppTemplateService`), unescaped: in an attribute
 write `${dskey('key')}` or `${i18n('key')}`, escaped like any value; in a script string,

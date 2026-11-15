@@ -117,7 +117,8 @@ when the model is built, never kept in a session object. Each marked value gets 
 
 - A value in a JavaScript string of a `<script>` element: `'${x?js_string?no_esc}'`; a number `${n?c}`. TD63 lists them.
   `?c` on a string writes a quoted `"0"`: a number that may be held as a string (a request parameter, a
-  `List<String>`) is `${n?number?c}`.
+  `List<String>`) is `${n?number?c}`. A default before `?c` takes parentheses: `${(x!true)?c}`, never
+  `${x!'true'?c}` (`rules/freemarker-escaping.md`).
 - Text inserted into an editor by a script (`insert_into_element` mode 2): `'${text?js_string?no_esc}'`, never a
   hidden `<div>` read back by the script. Mode 1 (who escapes, the core or the plugin) is an open point: leave it as it
   is and say so in the report.

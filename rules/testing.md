@@ -121,8 +121,9 @@ It adds these methods, on the source once FreeMarker comments are removed; `MACR
 present and no `<svg`, the refused URL replaced by the fallback; a `HtmlMarkup` value keeps its tags. Run it with
 `portal.template.params.strict=true`, so a refused `params` name fails.
 
-A render test that builds its own `Configuration` sets what `AbstractFreeMarkerTemplateService` sets: the version the
-core gets (`VERSION_2_3_0`, `AppTemplateService` calls `init` without incompatible improvements), the HTML output
+A render test that builds its own `Configuration` sets what `AbstractFreeMarkerTemplateService` sets: the
+incompatible-improvements level the core gets (`VERSION_2_3_0`, `AppTemplateService` calls `init` without incompatible
+improvements; the FreeMarker jar itself is 2.3.35), the HTML output
 format with `ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY`, `setNumberFormat( "0.######" )` and
 `setURLEscapingCharset( "UTF-8" )` (without it `?url` fails). A test that goes through an MVC bean
 (`processController`) needs `hibernate-validator` and `expressly` in test scope; a `Question` of plugin-forms it
