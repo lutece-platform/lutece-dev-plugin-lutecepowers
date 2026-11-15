@@ -125,7 +125,10 @@ What the core does (`SecurityTokenHandler`, `SecurityTokenFilterAdmin`, `Securit
 - **Validation**: the filter validates the token of every `@Action` of the controller. A missing or invalid token is answered 403 (page "Operation refused") with a WARN of the logger `lutece.security`.
 - **Action without POST**: an `@Action` requested by GET or HEAD follows `lutece.mvc.action.getPolicy` (`lutece.properties`): `log` by default (token checked, WARN naming the controller, the action and the referer), `refuse` answers 405. State-changing actions are POST forms.
 - **Confirm dialogs**: `@View( value = VIEW_CONFIRM_REMOVE, securityTokenAction = ACTION_REMOVE )` generates the token for the remove action; `AdminMessageService` / `SiteMessageService` confirmation pages pick it up from the session and post it with the confirmation form.
-- **Token name shared by a list, one token per form**: an action posted from a list (one form per row, several forms on one page) declares `@Action( value = ACTION_X, securityTokenAction = TOKEN_X )`; the view issues one `getSecurityTokenService( ).getToken( request, TOKEN_X )` per form and each form posts its own as `_csrftoken`, beside the page token the core injects. A token is consumed by its post: one value shared by N forms leaves the other forms refused once one is posted, or when the user comes back to the page (module-mylutece-users `MyLuteceSearchUserJspBean`, one token per row of the import results). The core keeps at most `lutece.security.token.maxPerAction` tokens (50) per action and session, the oldest dropped: paginate a longer list, or raise the property.
+- **Token key shared by a view and its actions**: each rendering of a `@View` issues one token, under its `securityTokenAction` (or the view name); a POSTed `@Action` consumes one valid `_csrftoken` under its own `securityTokenAction` (or the action name), several values posted, one is enough. A token is single use, and the core keeps at most `lutece.security.token.maxPerAction` (50) per key and session, the oldest dropped. An action posted from a list declares `@Action( value = ACTION_X, securityTokenAction = TOKEN_X )`, the key of the view.
+  - **One token per rendering** is enough when every submission leads to a new rendering (submit, action, redirect, view): every form of the page posts the same `_csrftoken`.
+  - **One token per form** when several forms of one rendering can each be submitted without a new rendering (a results page, a new tab): the view calls `getSecurityTokenService( ).getToken( request, TOKEN_X )` once per form, puts each under its own model name, and each form posts its own as `_csrftoken` (module-mylutece-users `MyLuteceSearchUserJspBean`, import results). Paginate beyond about 50 forms per key, or raise the property.
+  - **A fresh token before each submission**, recommended for a page that posts by script (several forms, repeated submissions): a GET `@View` with `@ResponseBody` returns a token in its JSON body, the script fetches it with `cache: 'no-store'` just before each POST and sends it as `_csrftoken` (core `themes/admin/shared/js/editors/lutece-editor-upload.js`).
 - **Never a token in a URL**: no token in a link, in a GET form or in a redirect URL. A `@View` that only displays (its forms post no action) renders without `_csrftoken` in its model, otherwise the core writes it into its GET search form (module-mylutece-users `MyLuteceSearchUserJspBean.getManageMyLuteceSearchUsers` removes it).
 - **Opt-out per action**: `@Action( value = ACTION_X, securityTokenDisabled = true )` — only for actions that do not change state (AJAX reads). Never on an action that changes state.
 
@@ -153,7 +156,7 @@ renders a POST `<@tform>` that carries the token as a hidden field, and the `@Ac
 (`securityTokenEnabled = true`). Extra values go in the parameters map of `getMessageUrl( request, key, args,
 titleKey, url, target, type, parameters, backUrl )`, posted as hidden fields: a bean without `@Controller` puts its
 own token there (core `AdminWorkgroupJspBean.getConfirmRemoveWorkgroup`). Alternative: a small POST `<@tform>` per
-row with its own token (above) and `data-lutece-confirm` on its submit button (`rules/freemarker-escaping.md`).
+row carrying a token (above) and `data-lutece-confirm` on its submit button (`rules/freemarker-escaping.md`).
 Never `?action=removeTask&id=3&token=…` in an `href` (the v7 pattern), never a link to an `@Action`, never
 `securityTokenDisabled` on it.
 
@@ -167,7 +170,7 @@ cover each one with a negative e2e scenario:
   to show (an entry type without creation screen, a workflow action without form) redirects to an
   `AdminMessage.TYPE_CONFIRMATION` (FO: `SiteMessage.TYPE_CONFIRMATION`) whose form posts the action with its token.
 - **One token per rendered view**: `@View.securityTokenAction` names a single action. A screen with several mutations
-  (move, copy, enable per row) shares a token name with one token per form (`@Action.securityTokenAction`, above),
+  (move, copy, enable per row) shares the token key of the view (`@Action.securityTokenAction`, above),
   routes them through one dispatching action posted with an operation field, or through confirmation views, each
   carrying its own token.
 - **The token is injected into every `<form>`, GET ones included** (pagination selects, search forms): it then lands

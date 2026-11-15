@@ -107,9 +107,9 @@ Policy and mechanism: `rules/web-bean.md` § CSRF Policy. Migration steps for a 
 7. One screen, several forms posting different actions: the page carries the token of **one** name, its view's
    `securityTokenAction` or else the view name (`SecurityTokenHandler.handleToken`), and the filter checks a POST
    against the token name of the action it names (`SecurityTokenHandler.resolveTokenAction`). An action posted from a
-   list declares a shared token name, `@Action( value = ACTION_Y, securityTokenAction = TOKEN_Y )`; the view puts one
-   `getSecurityTokenService( ).getToken( request, TOKEN_Y )` per form in the model and each form posts its own as
-   `_csrftoken`, beside the page token (`rules/web-bean.md`, CSRF Policy). The `@Controller` declares
+   list declares a shared token name, `@Action( value = ACTION_Y, securityTokenAction = TOKEN_Y )`; the forms post the token of
+   the rendering, or one token each when they can be submitted without a new rendering (`rules/web-bean.md`, CSRF
+   Policy). The `@Controller` declares
    `securityTokenEnabled = true` and its `controllerPath` is the real path of the JSP: the actions are registered
    under that name. Otherwise give each other action its own confirmation view (`@View( securityTokenAction =
    ACTION_Y )`), or post them all to one dispatch action named like the token. A dispatch action branches on a
