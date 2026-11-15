@@ -46,6 +46,10 @@ ALTER TABLE my_table ADD CONSTRAINT chk_... CHECK ( ... );
 
   Keep the policy line everywhere for consistency, but do not read it as a safety net — most scripts of the estate carry it with no condition attached, which is why replaying a non-idempotent `init_*` breaks the startup instead of being marked as ran.
 - **A precondition is not part of the checksum.** Adding or changing the `precondition-sql-check` of a shipped changeset leaves its `MD5SUM` unchanged: a site that already ran it starts normally. Only the body counts.
+- **One text for every engine.** A script runs on HSQLDB, MariaDB, MySQL and PostgreSQL: no backslash in a literal,
+  no `ON DUPLICATE KEY`, no backticks, no engine-specific type; what cannot be shared goes in a changeset restricted
+  with `dbms:` (below). Validate on HSQLDB and on the engine of the target environment, ideally on all four: the HSQLDB
+  unit tests do not run the scripts on the others, and a script that fails there stops the startup.
 - Don't declare `ON DELETE CASCADE` to clean child tables — the house convention is a **restrictive FK + explicit `deleteByIdForm`/`deleteByIdSlot`** chained in the service.
 - **A changeset id is never reused.** A changeset already played elsewhere is repaired by a `-pre` changeset inserted before it, guarded by a `DATABASECHANGELOG` precondition, and left untouched itself:
 

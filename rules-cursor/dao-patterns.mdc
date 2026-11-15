@@ -17,6 +17,14 @@ alwaysApply: false
 - `executeUpdate()` for INSERT/UPDATE/DELETE, `executeQuery()` for SELECT
 - `daoUtil.next()` with `if` for single row, `while` for collections
 
+## Portable SQL
+
+Every query runs on HSQLDB, MariaDB, MySQL and PostgreSQL: no backslash in a literal, no `ON DUPLICATE KEY`, no
+backticks, no engine-specific type or function. A `LIKE` on a value escapes with `!` (`LIKE ? ESCAPE '!'`, after
+`replace( "!", "!!" )`, then `%` and `_`, core `DataEntityDAO`): `ESCAPE '\'` does not parse on MariaDB and MySQL in
+their default `sql_mode`. Green HSQLDB unit tests prove nothing for the other engines: validate on HSQLDB and on the
+engine of the target environment, ideally on all four (`sql-liquibase.md`).
+
 ## Home — Static Facade
 
 - `private static IEntityDAO _dao = CDI.current().select( IEntityDAO.class ).get();` — the static field initializer is the idiom (core `RoleHome`, forms `FormHome`)
