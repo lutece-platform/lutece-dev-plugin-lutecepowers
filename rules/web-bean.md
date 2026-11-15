@@ -125,8 +125,9 @@ What the core does (`SecurityTokenHandler`, `SecurityTokenFilterAdmin`, `Securit
 - **Generation**: on each `@View` (and default view) a token is generated for the action named by `@View.securityTokenAction`, or by the view value when the attribute is empty. `getPage()`/`getXPage()` put it in the model under `_csrftoken` and `AppTemplateService` injects `<input type="hidden" name="_csrftoken">` into every `<form ...>` of the rendered template. Templates need NOTHING.
 - **Validation**: the filter validates the token of every `@Action` of the controller. A missing or invalid token is answered 403 (page "Operation refused") with a WARN of the logger `lutece.security`.
 - **Action without POST**: an `@Action` requested by GET or HEAD follows `lutece.mvc.action.getPolicy` (`lutece.properties`): `log` by default (token checked, WARN naming the controller, the action and the referer), `refuse` answers 405. State-changing actions are POST forms.
-- **Confirm dialogs**: `@View( value = VIEW_CONFIRM_REMOVE, securityTokenAction = ACTION_REMOVE )` generates the token for the remove action; `AdminMessageService` / `SiteMessageService` confirmation pages pick it up from the session.
-- **Shared token for a list**: an action posted from a list (one form per row, several forms on one page) declares `@Action( value = ACTION_X, securityTokenAction = TOKEN_X )`; the view puts `getSecurityTokenService( ).getToken( request, TOKEN_X )` in the model and each form posts it as `_csrftoken`, beside the page token the core injects (core `SecurityHeaderJspBean`, `manage_security_headers.html`).
+- **Confirm dialogs**: `@View( value = VIEW_CONFIRM_REMOVE, securityTokenAction = ACTION_REMOVE )` generates the token for the remove action; `AdminMessageService` / `SiteMessageService` confirmation pages pick it up from the session and post it with the confirmation form.
+- **Token name shared by a list, one token per form**: an action posted from a list (one form per row, several forms on one page) declares `@Action( value = ACTION_X, securityTokenAction = TOKEN_X )`; the view issues one `getSecurityTokenService( ).getToken( request, TOKEN_X )` per form and each form posts its own as `_csrftoken`, beside the page token the core injects. A token is consumed by its post: one value shared by N forms leaves the other forms refused once one is posted, or when the user comes back to the page (module-mylutece-users `MyLuteceSearchUserJspBean`, one token per row of the import results). The core keeps at most `lutece.security.token.maxPerAction` tokens (50) per action and session, the oldest dropped: paginate a longer list, or raise the property.
+- **Never a token in a URL**: no token in a link, in a GET form or in a redirect URL. A `@View` that only displays (its forms post no action) renders without `_csrftoken` in its model, otherwise the core writes it into its GET search form (module-mylutece-users `MyLuteceSearchUserJspBean.getManageMyLuteceSearchUsers` removes it).
 - **Opt-out per action**: `@Action( value = ACTION_X, securityTokenDisabled = true )` — only for actions that do not change state (AJAX reads). Never on an action that changes state.
 
 ```java
@@ -146,6 +147,17 @@ public String doRemoveTask( HttpServletRequest request )
 }
 ```
 
+**Delete from a list.** The list links a confirmation view by GET, without token
+(`ManageTasks.jsp?view=confirmRemoveTask&id=3`); the view changes nothing and redirects to an
+`AdminMessage.TYPE_CONFIRMATION` whose URL is the action without token (example above); `admin/util/message.html`
+renders a POST `<@tform>` that carries the token as a hidden field, and the `@Action` checks it
+(`securityTokenEnabled = true`). Extra values go in the parameters map of `getMessageUrl( request, key, args,
+titleKey, url, target, type, parameters, backUrl )`, posted as hidden fields: a bean without `@Controller` puts its
+own token there (core `AdminWorkgroupJspBean.getConfirmRemoveWorkgroup`). Alternative: a small POST `<@tform>` per
+row with its own token (above) and `data-lutece-confirm` on its submit button (`rules/freemarker-escaping.md`).
+Never `?action=removeTask&id=3&token=…` in an `href` (the v7 pattern), never a link to an `@Action`, never
+`securityTokenDisabled` on it.
+
 **Blind spots of the automatic token**: write the controller around them and
 cover each one with a negative e2e scenario:
 - **An `@Action` reached by a link**: with `getPolicy=log` it runs when the link carries a valid token. Every
@@ -156,11 +168,12 @@ cover each one with a negative e2e scenario:
   to show (an entry type without creation screen, a workflow action without form) redirects to an
   `AdminMessage.TYPE_CONFIRMATION` (FO: `SiteMessage.TYPE_CONFIRMATION`) whose form posts the action with its token.
 - **One token per rendered view**: `@View.securityTokenAction` names a single action. A screen with several mutations
-  (move, copy, enable per row) shares a token (`@Action.securityTokenAction`, above), routes them through one
-  dispatching action posted with an operation field, or through confirmation views, each carrying its own token.
+  (move, copy, enable per row) shares a token name with one token per form (`@Action.securityTokenAction`, above),
+  routes them through one dispatching action posted with an operation field, or through confirmation views, each
+  carrying its own token.
 - **The token is injected into every `<form>`, GET ones included** (pagination selects, search forms): it then lands
-  in URLs and access logs. Keep search and pagination forms out of pages that issue a mutation token, or accept and
-  say so.
+  in URLs and access logs. Keep search and pagination forms out of pages that issue a mutation token, or render the
+  page without it (Never a token in a URL, above).
 - **A multipart form drops the query string**: the admin multipart handler builds the parameters from the body only,
   so `action=`/`view=` must be hidden fields of the form, not in its `action` URL, and one token exists per view:
   one form, one action; a secondary button goes through a confirmation view.

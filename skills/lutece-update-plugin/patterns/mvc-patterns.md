@@ -107,9 +107,9 @@ Policy and mechanism: `rules/web-bean.md` § CSRF Policy. Migration steps for a 
 7. One screen, several forms posting different actions: the page carries the token of **one** name, its view's
    `securityTokenAction` or else the view name (`SecurityTokenHandler.handleToken`), and the filter checks a POST
    against the token name of the action it names (`SecurityTokenHandler.resolveTokenAction`). An action posted from a
-   list declares a shared token, `@Action( value = ACTION_Y, securityTokenAction = TOKEN_Y )`; the view puts
-   `getSecurityTokenService( ).getToken( request, TOKEN_Y )` in the model and each form posts it as `_csrftoken`,
-   beside the page token (core `SecurityHeaderJspBean`, `manage_security_headers.html`). The `@Controller` declares
+   list declares a shared token name, `@Action( value = ACTION_Y, securityTokenAction = TOKEN_Y )`; the view puts one
+   `getSecurityTokenService( ).getToken( request, TOKEN_Y )` per form in the model and each form posts its own as
+   `_csrftoken`, beside the page token (`rules/web-bean.md`, CSRF Policy). The `@Controller` declares
    `securityTokenEnabled = true` and its `controllerPath` is the real path of the JSP: the actions are registered
    under that name. Otherwise give each other action its own confirmation view (`@View( securityTokenAction =
    ACTION_Y )`), or post them all to one dispatch action named like the token. A dispatch action branches on a
@@ -249,10 +249,13 @@ Four traps:
 
 - **One action name per operation**, and the same one on both sides. A token is one-shot:
   `validate` removes it from the session, so a page showing N rows needs N tokens for the same
-  action — that works, the session holds a set per action.
+  action — that works, the session holds a set per action (at most
+  `lutece.security.token.maxPerAction`, 50).
 - **Every mutation, not only creation.** A row deletion reached by `<@aButton href='…Do…?id=1'>`
-  is a GET that writes: it needs `&token=${token_x}` and its own `validate`. Give each its own
-  mark (`token_order`, `token_unselect`) so one template can carry several.
+  is a GET that writes: make it a POST form carrying its token as a hidden field, or a link to a
+  confirmation message whose form posts it (`rules/web-bean.md`, Delete from a list), with its
+  own `validate`; never a token in the URL. Give each its own mark (`token_order`,
+  `token_unselect`) so one template can carry several.
 - **A specific template that opens with `</form>`** (a v7 habit to nest its own forms) closes
   the core form early: the hidden field must come *before* that tag, or it lands outside.
 - **The bench's own scenarios break.** Any scenario that drove a mutation by a forged URL now
