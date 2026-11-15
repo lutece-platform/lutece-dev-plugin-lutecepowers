@@ -213,6 +213,17 @@ alert-message handler). From a `@View` the message is lost: the next page shows 
 AdminMessageService.getMessageUrl( request, key, AdminMessage.TYPE_STOP ) )`); an action that refuses its input
 uses `addError` + `redirectView` back to the form.
 
+## Responses written by the bean
+
+A `@ResponseBody` view returns its data only (the JSON a `@paginationAjax` table parses), never a page fragment: the
+controller JSP writes nothing after it (`rules/jsp-admin.md`).
+
+## Admin dashboard component
+
+`getName( )` returns the `<dashboard-component-name>` of the plugin XML, the value the core sets with `setName`: it
+stores the column and order under that name (`core_admin_dashboard.dashboard_name`). Never override it with a
+translated label (plugin-captcha `CaptchaLutecePanelJspBean`); the title is translated in the template.
+
 ## Unit tests of a JspBean
 
 A test registers a user before calling a view or an action: `AdminUserUtils.registerAdminUserWithRight( request, new
