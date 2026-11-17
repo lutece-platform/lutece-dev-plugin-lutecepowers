@@ -38,8 +38,7 @@ Reference: `~/.lutece-references/lutece-core/webapp/jsp/admin/theme/ManageThemes
 - `processController()` returns `null` when the bean has already written the response (a `@ResponseBody` view, a
   redirect, a download, a 405): the JSP then adds nothing. lutece-core 8.1 (LUT-34856) closes the response output
   after a `@ResponseBody` view or a download, so the header and footer the JSP writes afterwards are dropped: the
-  standard controller JSP above needs no change. A `strContent != null` guard only serves an older core and is a
-  scriptlet JS02 reports.
+  standard controller JSP above needs no change.
 - Download endpoints: `${ entityJspBean.download( pageContext.request, pageContext.response ) }` after the `errorPage` directive, no header/footer.
 
 ## Bean Naming
