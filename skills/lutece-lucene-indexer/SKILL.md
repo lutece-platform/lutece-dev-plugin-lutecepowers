@@ -292,6 +292,13 @@ CREATE TABLE myplugin_lucene_lock (
 
 With the corresponding `IndexerAction` and `Lock` entities, DAOs and Homes in the `business/` package.
 
+## Searching User Text
+
+Parse the text a user types with the field's `QueryParser`; on `ParseException`, parse `QueryParser.escape( text )`
+instead, a literal search. Valid Lucene syntax (`foo*`, a quoted phrase) keeps its meaning, an unclosed quote or
+group never fails the search, and the raw text is never logged at ERROR (at most DEBUG, without the text). Model:
+plugin-forms LUT-34813, `LuceneFormSearchEngine.parseSearchedText`.
+
 ## Lucene Field Types
 
 | Type | For | Example |
