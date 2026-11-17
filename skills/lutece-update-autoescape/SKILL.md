@@ -90,7 +90,8 @@ python3 ${LUTECEPOWERS_ROOT}/tools/autoescape/macro_defs.py --apply webapp/WEB-I
   `data-lutece-fallback-src` or a listener in the plugin's JS file (`rules/freemarker-escaping.md`, behaviour without
   JavaScript in the template).
 - The other codemods and checks of `tools/autoescape/` (each takes the templates directories; the codemods change
-  files only with `--apply`, and list what they leave for review):
+  files only with `--apply`, and list what they leave for review; all but `js_contexts.py` take `--json` and
+  `--exclude GLOB`, and `scan.sh DIR` runs them as a report and sums the findings):
   `js_strings.py` (values written in a JavaScript string get `?js_string?no_esc`), `i18n_in_scripts.py`
   (`#i18n{…}` in a script becomes `${i18n('…')?js_string?no_esc}`), `entities_in_literals.py` (an entity in a string
   literal of a FreeMarker tag becomes its character), `text_captures.py` (a text capture used as a string becomes a
