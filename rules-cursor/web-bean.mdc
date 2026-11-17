@@ -116,6 +116,11 @@ A malformed or unknown value answers a page or an `AdminMessage`, never a 500: p
 a view below. An `Integer.parseInt` or a dereference on a missing row turns a typing error into a
 `NumberFormatException` or a `NullPointerException`.
 
+A request value kept in session (a filter, a search text, selected ids) is validated before it is stored: a number
+with `NumberUtils.toInt` or a try-parse helper, a date parsed, a choice among the allowed values. An invalid value is
+ignored (no filter), never stored: stored, it fails again at every rendering of the page that reads the session
+(plugin-forms LUT-34814 numeric filters, LUT-34815 date filter: the multiview failed at every opening).
+
 ## CSRF Policy — `securityTokenEnabled = true` (single source of truth)
 
 Set `securityTokenEnabled = true` on every `@Controller` (JspBean and XPage). This is the current core mechanism; manual `MARK_TOKEN` / `validate()` is legacy.
