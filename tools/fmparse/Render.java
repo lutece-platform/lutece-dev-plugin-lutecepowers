@@ -161,7 +161,7 @@ public class Render
     public static void main( String[] args ) throws Exception
     {
         String core = args[0], plugin = args[1], out = args[2], autoIncludes = args[3];
-        Configuration cfg = new Configuration( Configuration.VERSION_2_3_0 );
+        Configuration cfg = new Configuration( Configuration.VERSION_2_3_35 );
         TemplateLoader base = new MultiTemplateLoader( new TemplateLoader[] { new FileTemplateLoader( new File( plugin ) ), new FileTemplateLoader( new File( core ) ) } );
         cfg.setTemplateLoader( new NoThemeOverride( base ) );
         cfg.setNumberFormat( "0.######" );

@@ -17,7 +17,7 @@ PROJECT="$( cd "${LUTECE_CORE:-$(pwd)}" && pwd )"   # the lutece-core checkout (
 REF="${1:-develop}"
 REF_MODE="${2:-false}"
 CUR_MODE="${3:-${REF_MODE}}"
-FREEMARKER_JAR="${FREEMARKER_JAR:-${HOME}/.m2/repository/org/freemarker/freemarker/2.3.34/freemarker-2.3.34.jar}"
+FREEMARKER_JAR="${FREEMARKER_JAR:-${HOME}/.m2/repository/org/freemarker/freemarker/2.3.35/freemarker-2.3.35.jar}"
 # The htmlAttributes function of the core (LUT-33387) is shared when the core is compiled: its classes and the
 # commons-text and commons-lang3 jars of the local Maven repository are added to the class path
 CORE_CLASSES="${PROJECT}/target/classes"

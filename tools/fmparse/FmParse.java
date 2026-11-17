@@ -20,7 +20,7 @@ public class FmParse
     /** A configuration of the production settings with the given output format. */
     static Configuration configuration( OutputFormat format )
     {
-        Configuration cfg = new Configuration( Configuration.VERSION_2_3_0 );
+        Configuration cfg = new Configuration( Configuration.VERSION_2_3_35 );
         cfg.setNumberFormat( "0.######" );
         cfg.setOutputFormat( format );
         cfg.setAutoEscapingPolicy( Configuration.ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY );

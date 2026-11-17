@@ -1,7 +1,7 @@
 #!/bin/bash
 # check-template-parse.sh — parse every template with FreeMarker itself: a template that does not parse answers 500.
 # Usage: check-template-parse.sh [project_root | template_file]
-# Needs a JDK and the freemarker jar in ~/.m2 (any 2.3.x); compiles the helper on first use.
+# Needs a JDK and the freemarker jar in ~/.m2 (2.3.35, the level the core processes templates at); compiles the helper on first use.
 set -euo pipefail
 . "$(dirname "$0")/portable.sh"
 

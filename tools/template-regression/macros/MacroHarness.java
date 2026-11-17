@@ -37,7 +37,7 @@ public class MacroHarness
         Path out = Path.of( args [2] );
         boolean autoEscape = Boolean.parseBoolean( args [3] );
 
-        Configuration cfg = new Configuration( Configuration.VERSION_2_3_0 );
+        Configuration cfg = new Configuration( Configuration.VERSION_2_3_35 );
         cfg.setNewBuiltinClassResolver( TemplateClassResolver.ALLOWS_NOTHING_RESOLVER );
         cfg.setAPIBuiltinEnabled( false );
         cfg.setDefaultEncoding( "UTF-8" );

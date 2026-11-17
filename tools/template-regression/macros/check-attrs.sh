@@ -10,7 +10,7 @@ set -euo pipefail
 
 HERE="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 PROJECT="$( cd "${LUTECE_CORE:-$(pwd)}" && pwd )"   # the lutece-core checkout (default: the current directory)
-FREEMARKER_JAR="${FREEMARKER_JAR:-${HOME}/.m2/repository/org/freemarker/freemarker/2.3.34/freemarker-2.3.34.jar}"
+FREEMARKER_JAR="${FREEMARKER_JAR:-${HOME}/.m2/repository/org/freemarker/freemarker/2.3.35/freemarker-2.3.35.jar}"
 WORK="${HERE}/../snapshots/macros"
 mkdir -p "${WORK}/classes"
 javac -d "${WORK}/classes" -cp "${FREEMARKER_JAR}" "${HERE}/MacroHarness.java"
