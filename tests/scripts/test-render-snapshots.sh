@@ -6,8 +6,14 @@ set -u
 . "$(dirname "$0")/../../tools/python.sh"
 HERE=$(cd "$(dirname "$0")" && pwd)
 SNAP="$HERE/../../tools/snapshots/render-snapshots.sh"
-ls "$HOME"/.m2/repository/org/freemarker/freemarker/2.3.*/freemarker-2.3.*.jar >/dev/null 2>&1 && command -v javac >/dev/null \
-    || { echo "SKIP: no javac or no freemarker jar under ~/.m2"; exit 0; }
+. "$(dirname "$0")/../../tools/portable.sh"
+# The jar render-snapshots.sh takes: FREEMARKER_JAR, else the newest 2.3.x of ~/.m2. It renders at the 2.3.35 level,
+# which an older jar does not know.
+JAR=${FREEMARKER_JAR:-$(ls "$HOME"/.m2/repository/org/freemarker/freemarker/2.3.*/freemarker-2.3.*.jar 2>/dev/null \
+    | grep -v sources | lp_version_sort | tail -1)}
+[ -n "$JAR" ] && command -v javac >/dev/null || { echo "SKIP: no javac or no freemarker jar under ~/.m2"; exit 0; }
+[ "$(printf '2.3.35\n%s\n' "$(basename "$JAR")" | lp_version_sort | head -1)" = 2.3.35 ] \
+    || { echo "SKIP: $(basename "$JAR") is older than FreeMarker 2.3.35, the level the snapshots render at"; exit 0; }
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 fail=0
