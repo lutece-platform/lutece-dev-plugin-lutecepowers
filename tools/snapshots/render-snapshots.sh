@@ -15,7 +15,7 @@
 #   --update      writes the renderings as the references (and, with --vnu, their errors as the vnu baseline)
 #   --no-escape   renders without HTML auto-escaping, a $markup value as a plain string: the reference of an artefact
 #                 before its auto-escaping migration
-#   --ii VERSION  incompatible_improvements (default 2.3.0, production; 2.3.28 when acceptIncompatibleImprovements)
+#   --ii VERSION  incompatible_improvements (default 2.3.35, the level library-freemarker builds)
 #   --locale TAG  locale of the rendering, of i18n and of the date format (default fr)
 #   --vnu         validates each HTML rendering with the Nu Html Checker of ~/.m2 (or VNU_JAR), a fragment wrapped in a
 #                 page skeleton; fails only on an error the baseline does not hold

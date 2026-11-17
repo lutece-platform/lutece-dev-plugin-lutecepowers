@@ -330,7 +330,7 @@ def main():
     p.add_argument("--core")
     p.add_argument("--update", action="store_true")
     p.add_argument("--no-escape", action="store_true")
-    p.add_argument("--ii", default="2.3.0")
+    p.add_argument("--ii", default="2.3.35")
     p.add_argument("--locale", default="fr")
     p.add_argument("--vnu", action="store_true")
     p.add_argument("--out")

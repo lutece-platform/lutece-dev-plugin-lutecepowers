@@ -112,7 +112,7 @@ public class Snapshot
         Bundles bundles = new Bundles( webInf == null ? null : webInf.resolve( "classes" ), webInf == null ? null : webInf.resolve( "lib" ),
                 Render.sourceBundles( templates ), Render.sourceBundles( core ) );
 
-        Configuration cfg = new Configuration( new Version( System.getProperty( "snap.ii", "2.3.0" ) ) );
+        Configuration cfg = new Configuration( new Version( System.getProperty( "snap.ii", "2.3.35" ) ) );
         cfg.setNewBuiltinClassResolver( TemplateClassResolver.ALLOWS_NOTHING_RESOLVER );
         cfg.setAPIBuiltinEnabled( false );
         cfg.setDefaultEncoding( "UTF-8" );

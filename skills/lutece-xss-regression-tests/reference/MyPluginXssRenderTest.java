@@ -55,7 +55,7 @@ public class MyPluginXssRenderTest
     {
         StringTemplateLoader stubs = new StringTemplateLoader( );
         stubs.putTemplate( STUBS, STUBS_SOURCE );
-        Configuration cfg = new Configuration( Configuration.VERSION_2_3_0 );
+        Configuration cfg = new Configuration( Configuration.VERSION_2_3_35 );
         cfg.setOutputFormat( HTMLOutputFormat.INSTANCE );
         cfg.setAutoEscapingPolicy( Configuration.ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY );
         cfg.setURLEscapingCharset( "UTF-8" );

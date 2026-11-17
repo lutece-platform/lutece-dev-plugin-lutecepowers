@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 
 /**
  * Renders every macro call of a call file against a templates tree, with the configuration
- * AbstractFreeMarkerTemplateService builds (2.3.0 compatibility, core auto-includes, optional
+ * AbstractFreeMarkerTemplateService builds (2.3.35 incompatible improvements, core auto-includes, optional
  * auto-escaping). Usage: MacroHarness <templatesDir> <calls.jsonl> <outDir> <autoescape>
  */
 public class MacroHarness

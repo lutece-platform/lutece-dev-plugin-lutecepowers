@@ -18,7 +18,7 @@
 #   --libfm JAR|REPO[@REF]   library-freemarker, subclassed as the core does (default: its ~/.lutece-references clone)
 #   --freemarker VERSION|JAR default: the version the library-freemarker POM names, else the newest in ~/.m2
 # Configuration (default: the production one, FileTemplateLoader instead of WebappTemplateLoader):
-#   --ici VERSION            incompatible_improvements set once the library has built the Configuration (it builds 2.3.0)
+#   --ici VERSION            incompatible_improvements set once the library has built the Configuration (library-freemarker 2.2 builds 2.3.35)
 #   --wrapper VERSION        a DefaultObjectWrapper of that incompatible_improvements
 #   --update-delay SECONDS   templateUpdateDelay (default 5, as config.properties)
 #   --autoescape true|false  HTML auto-escaping (default true, as the core turns it on; false for a core that does not)
