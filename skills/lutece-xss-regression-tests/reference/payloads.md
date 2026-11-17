@@ -1,9 +1,9 @@
 # Payloads per output context
 
-Outputs rendered with FreeMarker 2.3.34, the HTML output format, `ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY`,
-`url_escaping_charset` UTF-8 and the core `safeUrl.ftl`, `cssUrl.ftl` and `HtmlAttributesMethod( true )`. What each
-context must be written as: `rules/freemarker-escaping.md`. Put the payload in the model value the fix protects; give
-the other values benign content.
+Outputs rendered with FreeMarker 2.3.35 and its `incompatible_improvements` level, the HTML output format,
+`ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY`, `url_escaping_charset` UTF-8 and the core `safeUrl.ftl`, `cssUrl.ftl` and
+`HtmlAttributesMethod( true )`. What each context must be written as: `rules/freemarker-escaping.md`. Put the payload
+in the model value the fix protects; give the other values benign content.
 
 ## Escaping and functions (FreeMarker only)
 
@@ -16,17 +16,17 @@ the other values benign content.
 | Whole URL kept (control) | `https://example.org/a?b=1&c=2`, `page.jsp?id=1`, `mailto:a@b.fr` | `href="https://example.org/a?b=1&amp;c=2"` | Jsoup `attr( "href" )` equals the input |
 | JavaScript string in `<script>`, `'${x?js_string?no_esc}'` | `</script><script>alert(1)</script>'` | `'<\/script><script>alert(1)<\/script>\''` | number of `<script>` elements equals a benign rendering; raw contains `<\/script>` and `\'` |
 | same | `<!--` | `'\x3C!--'` | raw contains `\x3C!--` |
-| same | `a` U+2028 `b` | `'a b'` (ASCII) | raw contains `a b` as six characters, not the separator |
-| JSON string in `<script>`, `"${x?json_string?no_esc}"` | `</script>`, `<!--` | `<\/script>`, `<!--` | as the JavaScript string |
+| same | `a` U+2028 `b` | `'a\u2028b'` (ASCII) | raw contains `\u2028` as six characters, not the separator |
+| JSON string in `<script>`, `"${x?json_string?no_esc}"` | `</script>`, `<!--` | `<\/script>`, `\u003C!--` | as the JavaScript string |
 | JSON for a script, `data-x="${json}"` | `{"a":"</script><script>alert(1)</script>"}` | `data-x="{&quot;a&quot;:&quot;&lt;/script&gt;…"` | Jsoup `attr( "data-x" )` equals the JSON; script count unchanged |
-| CSS, `url('${cssUrl(x)}')` | `x') ; background:url(javascript:alert(1)`, `expression(alert(1))`, `images/a b.png` | `url('')` | raw contains `url('')` |
-| CSS kept (control) | `images/a.png` | `url('images/a.png')` | raw contains it |
+| CSS, `url('${cssUrl(x)}')` | `x') ; background:url(javascript:alert(1)`, `expression(alert(1))`, `images/a b.png`, `vbscript:x` | `url('')` | raw contains `url('')` |
+| CSS kept (control) | `images/a.png`, `https://example.org/a.png` | `url('images/a.png')` | raw contains it |
 | Markup from Java, `${x}` | `HtmlMarkup.of( "<p>Intro</p>" )`; the same HTML as a `String` | `<p>Intro</p>`; `&lt;p&gt;Intro&lt;/p&gt;` | both: the markup keeps its tags, the string is text |
 | `params` value, `params={ "aria-label": x }` | `"><svg onload=alert(1)>` | `aria-label="&quot;&gt;&lt;svg …"` | raw contains the escaped form |
 | `params` name refused | `{ "onclick": x }`, `{ "href": x }`, `{ "style": x }`, `'title="' + x + '"'` | strict mode: `TemplateModelException` "is not an allowed attribute of params", "params must be a map" | `assertThrows( TemplateException.class, … )` |
 
-`cssUrl()` checks characters, not the scheme: `vbscript:x` comes back unchanged. A test of a CSS fix asserts the
-characters (quote, parenthesis, space, `< >`), not a scheme.
+`cssUrl()` refuses a quote, a parenthesis, a backslash, a space or `< >`, and any scheme other than `http` and
+`https` (`data:image/` kept): `vbscript:x` and `mailto:a@b.fr` come back as `''`. A test of a CSS fix asserts both.
 
 ## Rich text (LuteceTestCase)
 
