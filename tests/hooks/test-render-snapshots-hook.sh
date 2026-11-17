@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks the render-snapshots PostToolUse hook: off without LUTECEPOWERS_SNAPSHOTS, silent when the rendering matches,
 # an unaccepted difference handed back (exit 2), an accepted one silent, the cases of an including template and of a
-# declared macro file rendered, a prepare.sh run, and a missing prerequisite noted once without rendering.
+# declared macro file rendered, a prepare.sh run, a missing prerequisite noted once without rendering, and the Cursor
+# output shape.
 set -u
 . "$(dirname "$0")/../../tools/python.sh"
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -74,4 +75,14 @@ check "the note comes once per session" '[ "$(run "$ON" "$W/view.html" s2)" = 0 
 rm "$S/prepare.sh"
 check "a core not compiled is a note, nothing renders" 'rm -rf "$TMPDIR/lutecepowers-snapshots"; [ "$(run "$ON LUTECE_CORE_CLASSES=$T/none" "$W/view.html" s3)" = 0 ] && grep -q "not compiled" "$T/out" && [ ! -e "$TMPDIR/lutecepowers-snapshots/plugin-demo/run.log" ]'
 check "missing core templates are a note" '[ "$(run "$ON LUTECE_CORE_TEMPLATES=$T/none" "$W/view.html" s4)" = 0 ] && grep -q "no core templates" "$T/out"'
+# Cursor (postToolUse): the edited file is read from tool_input, a difference and a note both come back as
+# additional_context, exit 0.
+cursor() { printf '{"conversation_id":"%s","tool_name":"%s","tool_input":{"%s":"%s"}}' "${4:-c1}" "$2" "$3" "$5" | env $1 bash "$ROOT/hooks/render-snapshots" cursor >"$T/out" 2>"$T/err"; echo $?; }
+sed -i 's/${item.text}/${item.text?no_esc}/' "$W/view.html"
+check "Cursor: a difference is additional_context, exit 0" '[ "$(cursor "$ON" Write file_path c1 "$W/view.html")" = 0 ] && python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert \"view@hostile\" in d[\"additional_context\"]" "$T/out" && [ ! -s "$T/err" ]'
+check "Cursor: the file named by path is read too" '[ "$(cursor "$ON" Edit path c1 "$W/view.html")" = 0 ] && grep -q "additional_context" "$T/out"'
+check "Cursor: a shell command is silent" '[ "$(printf "{\"tool_name\":\"Shell\",\"tool_input\":{\"command\":\"ls\"}}" | env $ON bash "$ROOT/hooks/render-snapshots" cursor >"$T/out" 2>"$T/err"; echo $?)" = 0 ] && [ ! -s "$T/out" ] && [ ! -s "$T/err" ]'
+sed -i 's/${item.text?no_esc}/${item.text}/' "$W/view.html"
+check "Cursor: a note is additional_context" '[ "$(cursor "$ON LUTECE_CORE_TEMPLATES=$T/none" Write file_path c2 "$W/view.html")" = 0 ] && grep -q "\"additional_context\"" "$T/out" && ! grep -q hookSpecificOutput "$T/out"'
+check "Cursor declares the hook on postToolUse" 'python3 -c "import json,sys; h=json.load(open(sys.argv[1]))[\"hooks\"][\"postToolUse\"]; assert any(\"render-snapshots cursor\" in x[\"command\"] for x in h)" "$ROOT/hooks/hooks-cursor.json"'
 if [ $fail = 0 ]; then echo "PASS: render-snapshots hook is opt-in, silent on a matching rendering, hands back unaccepted differences"; else exit 1; fi

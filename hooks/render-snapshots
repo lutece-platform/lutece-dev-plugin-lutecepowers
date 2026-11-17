@@ -9,22 +9,39 @@
 # the checkout. The core is the one render-snapshots.sh finds (LUTECE_CORE_TEMPLATES, LUTECE_CORE_CLASSES). Nothing
 # is built: a missing prerequisite or a failing prepare.sh gets one non-blocking note per session and the hook stops.
 # Silent on any other file, on a project without snapshots and when the rendering matches.
+# Usage: render-snapshots [harness]   harness = claude (default) | cursor. Claude Code gets a difference on stderr with
+# exit 2 and a note as additionalContext; Cursor (postToolUse) gets both as additional_context, exit 0.
 set -uo pipefail
 
 [ -n "${LUTECEPOWERS_SNAPSHOTS:-}" ] && [ -d "$LUTECEPOWERS_SNAPSHOTS" ] || exit 0
+HARNESS=${1:-}
+[ -n "$HARNESS" ] || { [ -n "${CURSOR_PROJECT_DIR:-}${CURSOR_PLUGIN_ROOT:-}" ] && HARNESS=cursor || HARNESS=claude; }
 IN=$(cat)
-T="${CLAUDE_PLUGIN_ROOT:-}/tools"
+T="${CLAUDE_PLUGIN_ROOT:-${CURSOR_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}}/tools"
 [ -f "$T/snapshots/render-snapshots.sh" ] || exit 0
 . "$T/python.sh" 2>/dev/null || exit 0
 [ -n "${LP_PYTHON:-}" ] || exit 0
 
-# Prints one field of the hook input: file_path from tool_input, else a top-level one.
+# Prints one field of the hook input: the edited file (file_path, path or target_file of tool_input, else a top-level
+# file_path), else a top-level field (session_id, else Cursor's conversation_id).
 input() {
     printf '%s' "$IN" | python3 -c '
 import json, sys
 d, k = json.load(sys.stdin), sys.argv[1]
-v = (d.get("tool_input") or {}).get(k) if k == "file_path" else d.get(k)
+i = d.get("tool_input") if isinstance(d.get("tool_input"), dict) else {}
+if k == "file_path":
+    v = next((i[n] for n in ("file_path", "path", "target_file") if i.get(n)), d.get("file_path"))
+else:
+    v = d.get(k) or (d.get("conversation_id") if k == "session_id" else None)
 sys.exit(1) if v is None else sys.stdout.write(str(v))' "$1" 2>/dev/null
+}
+
+# Prints stdin as the context the harness hands to the agent after the tool.
+context() {
+    python3 -c '
+import json, sys
+t = sys.stdin.read()
+print(json.dumps({"additional_context": t} if sys.argv[1] == "cursor" else {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": t}}))' "$HARNESS"
 }
 
 F=$(input file_path)
@@ -47,8 +64,7 @@ STAMP="${TMPDIR:-/tmp}/lutecepowers-snapshots-note-$(printf '%s|%s' "$(input ses
 note() {
     [ -e "$STAMP" ] && exit 0
     : > "$STAMP"
-    printf '%s' "lutecepowers: the snapshot cases of $ID were not rendered after this edit: $1 The hook builds nothing; render them with tools/snapshots/render-snapshots.sh once this is ready." \
-        | python3 -c 'import json, sys; print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": sys.stdin.read()}}))'
+    printf '%s' "lutecepowers: the snapshot cases of $ID were not rendered after this edit: $1 The hook builds nothing; render them with tools/snapshots/render-snapshots.sh once this is ready." | context
     exit 0
 }
 
@@ -87,9 +103,11 @@ RC=$?
 grep -q "^SNAPSHOTS: " "$OUT/run.log" && note "$(grep -m1 "^SNAPSHOTS: " "$OUT/run.log" | cut -c12-)."
 DIFFS=$(grep "^DIFF " "$OUT/run.log")
 [ -n "$DIFFS" ] || note "render-snapshots.sh failed (exit $RC), log: $OUT/run.log."
-{
+report() {
     echo "lutecepowers: this edit of $(basename "$F") changes snapshot renderings of $ID that $SNAP/accepted-diffs.txt does not cover:"
     echo "$DIFFS" | sed 's/^/  /'
     echo "  fix the template, or, for an intended change, add a line <case> [<changed text>] <reason> to accepted-diffs.txt."
-} >&2
+}
+[ "$HARNESS" = cursor ] && { report | context; exit 0; }
+report >&2
 exit 2
