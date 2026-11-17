@@ -18,8 +18,11 @@ auto-escaping (LUT-33153).
   JavaScript, JSON or CSS output format: nothing is HTML-escaped there, the template escapes its strings itself
   (`'${x?js_string}'`, `"${x?json_string}"`) and `?no_esc` does not apply.
 - `url_escaping_charset` is UTF-8: `${x?url}` takes no argument.
-- The FreeMarker jar is 2.3.35 (library-freemarker 2.2). The `Configuration.VERSION_2_3_0` that
-  `AbstractFreeMarkerTemplateService` passes is the incompatible-improvements level, not the version of the jar.
+- The FreeMarker jar is 2.3.35 (library-freemarker 2.2), and so is the incompatible-improvements level:
+  `AbstractFreeMarkerTemplateService` always builds its `Configuration` with `VERSION_2_3_35` (LUT-34849); the flag of
+  `init( path, boolean )` is ignored. `?c` on a non-integer number writes the shortest exact form
+  (`0.30000000000000004`, `Infinity`, `1E20`), valid JavaScript and JSON: a number a script receives through `?c` never
+  relies on rounding.
 
 ## What to write, per output context
 
