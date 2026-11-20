@@ -26,6 +26,8 @@ Canonical statement of the rule; other files link here instead of repeating it.
 - Prefer `@Inject` field injection for services
 - Use `CDI.current().select(IMyService.class).get()` only in static contexts (Home classes, objects created with `new`); a CDI bean injects what it looks up (CD08)
 - Multiple implementations or a name known at run time, in a bean: `@Inject @Any Instance<IProvider> _providers`, then `_providers.stream( )` or `CdiHelper.resolve( _providers, strName )`; outside a bean: `CDI.current().select(IProvider.class).stream()`
+- A CDI bean is never created with `new`: the container injects nothing into that instance, its `@Inject` fields stay null (`NullPointerException` at first use)
+- A bean looked up by name (`CDI.current( ).select( X.class, NamedLiteral.of( strName ) ).get( )`) carries exactly that `@Named( "…" )`: without it the lookup throws `UnsatisfiedResolutionException` (WELD-001334), and in a daemon it ends the whole run
 - An event, in a bean: `@Inject Event<X> _event`, then `_event.fire( x )` or `fireAsync( x )`
 
 ## CDI Eligibility — Decision Matrix
@@ -96,6 +98,8 @@ MicroProfile Config is the single read path: `AppPropertiesService` reads `Confi
 - Static read: `AppPropertiesService.getProperty("key", "default")`
 - Injected: `@Inject @ConfigProperty(name = "key", defaultValue = "x")`
 - Datastore: `DatastoreService.getInstanceDataValue("key", "default")` is a database key-value store read explicitly by the caller. It is **not** a ConfigSource and does not override properties.
+- A key written in a configuration file is the one the code reads, letter for letter: a key nothing reads is ignored without a log and the default applies (library-httpaccess reads `httpAccess.connectionTimeout`; `httpAccess.connexionTimeout` sets nothing). Grep the constant in the component before writing the key.
+- A URL written in a mail or a notification is `AppPathService.getProdUrl( request )`: `lutece.prod.url`, the base URL of the request when it is empty. `init.webapp.prod.url` is the install default `http://127.0.0.1/lutece`, not the address of the site.
 
 ## One-shot actions
 

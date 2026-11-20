@@ -50,6 +50,8 @@ ALTER TABLE my_table ADD CONSTRAINT chk_... CHECK ( ... );
   no `ON DUPLICATE KEY`, no backticks, no engine-specific type; what cannot be shared goes in a changeset restricted
   with `dbms:` (below). Validate on HSQLDB and on the engine of the target environment, ideally on all four: the HSQLDB
   unit tests do not run the scripts on the others, and a script that fails there stops the startup.
+- **Accented text is written in UTF-8, never as `é`.** MariaDB and MySQL drop the backslash of an escape they
+  do not know: the row holds `u00e9`.
 - Don't declare `ON DELETE CASCADE` to clean child tables — the house convention is a **restrictive FK + explicit `deleteByIdForm`/`deleteByIdSlot`** chained in the service.
 - **A changeset id is never reused.** A changeset already played elsewhere is repaired by a `-pre` changeset inserted before it, guarded by a `DATABASECHANGELOG` precondition, and left untouched itself:
 
@@ -201,6 +203,15 @@ base answers `Unknown column`). `verify-migration.sh` SQ02 diffs the
 creation scripts against the last commit and fails on an addition no upgrade script covers; `lpe2e upgrade`
 of the e2e skill proves it on a real v7 base: the v7 site installed and seeded, then the v8 site taking it over. A
 plugin proven only on a fresh database has not been proven where every deployment runs it.
+
+The same holds for the rows of `init_db_*` and `init_core_*`: an admin right, a datastore key, a default row added
+there reaches fresh installs only. Add the same `INSERT` to an upgrade script, guarded by a precondition on the row
+(`expectedResult:0 SELECT COUNT(*) FROM core_datastore WHERE entity_key = '<key>'`). SQ02 reads the creation scripts
+only: nothing reports a missing row, the upgraded site shows a menu entry without its right or `DS Value Missing`.
+
+A new version gets a new file, `update_db_<plugin>-<from>-<to>.sql` with the version being released as `<to>`. A
+changeset appended to the upgrade script of an earlier version is never read by a site that already reached that
+version: plugin-liquibase filters the file out by the destination in its name before Liquibase sees its changesets.
 
 The symptom hides: `DAOUtil.free` throws `NullPointerException` (`results` is null) inside the error path of
 `executeUpdate`, so the visible stack is a NPE in `DAOUtil.free`, not the `SQLException`. Read the log for

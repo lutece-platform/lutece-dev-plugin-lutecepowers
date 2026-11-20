@@ -43,6 +43,8 @@ Use exclusively Bootstrap 5 utility classes and components. No custom CSS unless
 
 - Icons: `@cIcon` or Tabler icon classes (`ti ti-*`)
 - Null safety in Freemarker: always `${value!}`
+- A template reads only the keys its own model holds. A template rendered apart (a step, a fragment, each with its `Map`) does not see the model of the page around it: `<#if user??>` is then always false and the block never shows. Put the key in the model of the template that reads it.
+- A datastore key read with `#dskey{key}` exists on every site: inserted by the `init_core_*` script and by an upgrade script (`rules/sql-liquibase.md`). A missing key prints `DS Value Missing` (WARN `Datastore Key missing` in the log), in a `class` attribute as well.
 - i18n: `#i18n{prefix.key}` — reuse `portal.util.*` keys from `~/.lutece-references/lutece-core` when possible (see `rules/template-back-office.md` for the list of existing keys)
 - Forms: no `_csrftoken` hidden field, the core injects it into every `<form>` when the XPage `@Controller` has `securityTokenEnabled = true` (see `rules/web-bean.md`)
 
@@ -50,6 +52,7 @@ Use exclusively Bootstrap 5 utility classes and components. No custom CSS unless
 
 - **Every form is `<@cForm>`** (`verify-migration.sh` TM11, `scan-template-design.py` TD49): it loads the core `theme-form-validation` by default. Never `foValidation=false`, never a raw `<form>`.
 - **No offcanvas** (TM10, TD48): content of the page goes in `<@cModal title id>`; the macro suffixes the id, so `id='search'` is opened by `data-bs-toggle="modal" data-bs-target="#searchModal"`. Another page is reached by a plain link (`@cLink`, `@cBtn href`).
+- **A button that does not submit is `type='button'`**: `@cBtn` defaults to `type='submit'`, as a raw `<button>` does, so inside a form a button that closes a modal or toggles a block submits the form.
 - **No inline form** (TM12, TD50): never three visible fields or more side by side (`form-inline`, `d-flex` on a form, a `@cRow` with three `@cCol` or more that each carry a text field). Two columns are fine.
 
 ## Model Messages — Null-Safety and Value Types (MANDATORY)
