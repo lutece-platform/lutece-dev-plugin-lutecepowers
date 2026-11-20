@@ -147,10 +147,11 @@ Rules in `patterns/persistence-patterns.md`: the API only, the provider of the c
 | MV01 | FAIL | Admin page rendered from a new HashMap without the security token its controller enables | `java_checks.py mv01` | *.java |
 | MV02 | FAIL | AbstractPaginatorJspBean | `AbstractPaginatorJspBean` | *.java |
 | MV03 | WARN | CSRF token carried by hand inside an MVC bean, or `securityTokenEnabled` false or unset; names first the template lines where that token rides a GET action link or a script (keep it until they are POST, TD71) | `SecurityTokenService\.MARK_TOKEN` in a file that has `@Controller` / `MVCAdminJspBean` / `MVCApplication`; a Lutece `@Controller( … )` without `securityTokenEnabled` | *.java |
-| MV05 | WARN | `@View` calling an `@Action` method of its bean: the write runs on a GET, which the token filter never checks | body of each `@View` method naming an `@Action` method of the same file | *.java |
+| MV05 | WARN | `@View` calling an `@Action` method of its bean: the write runs on the view's request, which names no action for the token filter to check | body of each `@View` method naming an `@Action` method of the same file | *.java |
 | MV06 | WARN | `addError` then a redirect from an admin `@View`: the message is lost on the next page | body of each `@View` of an `MVCAdminJspBean`: `addError(` followed by `redirect(`/`redirectView(` | *.java |
 | MV07 | FAIL | `@Controller` `controllerPath` without its trailing slash: the core joins it to `controllerJsp` as is (urls, CSRF registry) | `controllerPath = "…"` not ending with `/` | *.java |
 | MV08 | WARN | an `@Pager` whose `defaultItemsPerPage` names a property key (literal or constant) that no properties file of `webapp/WEB-INF/conf` (the project's, the core's) declares: `PagerProducer` reads it with `getOptionalValue( ).orElse( 50 )`, so the configured value never applies; declare the key, or name the one the project declares | java_checks.py mv08 | *.java |
+| MV09 | WARN | a data parameter named `action_…` or `view_…` (a `PARAMETER_*` constant, a `getParameter`/`addParameter`/`@RequestParam` name, a URL parameter, a template field that is not a submit button) whose suffix is no `@Action`/`@View` of the project and that no submit button of its templates carries: `MVCUtils.getAction`/`getView` read it as an action or a view name, an XPage answers 403 (token of an action that does not exist); rename it (`rules/web-bean.md` § Parameter names) | java_checks.py mv09 | *.java, templates |
 
 **MV03** — an MVC bean gets its token from the framework, so a token put in the model or validated by hand
 there means the framework's own is off or duplicated. A bean that is not MVC — a portlet admin bean, a servlet —
@@ -159,10 +160,10 @@ alone. `securityTokenEnabled = false` is always a finding, and so is a `@Control
 `false`, so the XPage or JspBean runs its actions without any token.
 
 When the manual token also rides a GET link to an action (`?action=…&token=${token}`, a `Do….jsp` link, a
-`data-query` URL) or a script, MV03 names those template lines first: the core exempts GET from its token check
-(`SecurityTokenHandler.ALLOWED_METHODS`) and still runs the `@Action`, so that manual check is the only protection
-left. Move each such mutation to a POST form first (TD71), then leave the token to the framework; never remove the
-manual check while the action stays reachable by GET. A link to a view carries no mutation and is not named.
+`data-query` URL) or a script, MV03 names those template lines first: while the controller leaves `securityTokenEnabled` off, that manual check is
+their only protection, and once it is on the core refuses a GET to an action that carries no `_csrftoken` (403), so
+those links stop working. Move each such mutation to a POST form first (TD71), then leave the token to the
+framework. A link to a view carries no mutation and is not named.
 
 ## Web / Config (WB)
 
@@ -258,7 +259,7 @@ A WARN says the guard is missing; a FAIL says the install data really ships a 0 
 | CS02 | FAIL | content service calling the cache methods v8 removed from `ContentService` | `extends ContentService` + `initCache\|getFromCache\|putInCache` | *.java |
 | TL01 | FAIL | ThreadLocal not cleared with remove() | (cross-file check) | *.java |
 | CS01 | FAIL | portlet JspBean mutations without a CSRF token | (cross-file check) | *.java |
-| CS03 | WARN | a `@Controller` comparing the request method with `POST`: a plugin guard around the core defect that runs an `@Action` on GET without its token (`SecurityTokenHandler` exempts GET); remove it, the e2e scenario carries `core_defect` | java_checks.py cs03 | *.java |
+| CS03 | WARN | a `@Controller` comparing the request method with `POST`: the core already checks the token of an `@Action` whatever the method and decides what a GET to an action gets (`lutece.mvc.action.getPolicy`); remove the guard | java_checks.py cs03 | *.java |
 
 **XS01** — **An XSL portlet must be ported to HTML during the migration; there is no second
 option.** `core_style`, `core_style_mode_stylesheet` and `core_stylesheet` left the core for

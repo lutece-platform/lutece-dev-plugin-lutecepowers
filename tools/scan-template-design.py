@@ -90,8 +90,8 @@ Both sides
   TD70 WARN  a form (<form>, @tform, @cForm) opened inside another one: the browser drops the inner form and its fields
              post with the outer one
   TD71 WARN  back-office link to an @Action (href='…?action=…'): the plugin sends a mutation by GET, which carries no
-             token; the core running it anyway is a core defect (core_defect), once fixed the link is refused -> a
-             confirmation view (view=…) whose page posts the action
+             token: the core refuses it (403; 405 under lutece.mvc.action.getPolicy=refuse) -> a confirmation view
+             (view=…) whose page posts the action
   TD72 WARN  a core macro called without an argument whose default is an i18n key the core bundles do not carry
              (cStepGroup, cStepContent labelAddIteration/labelDelIteration: #i18n{portal.portal.theme.*}): the
              control renders without a label -> pass the label
@@ -1194,7 +1194,7 @@ def scan_file(root, rel, scope, iframe_targets, know, jquery_declared=False):
         check_admin(text, findings, kind, os.path.basename(rel).rsplit(".", 1)[0] in iframe_targets, know)
         check_common(text, findings, kind, know)
         for m in GET_ACTION.finditer(text):
-            add(findings, "TD71", "WARN", line_of(text, m.start()), "link to the action '%s': the plugin sends a mutation by GET, with no token; the core running it anyway is a core defect, once fixed this link is refused -> link a confirmation view (view=…) whose page posts the action" % m.group(1))
+            add(findings, "TD71", "WARN", line_of(text, m.start()), "link to the action '%s': the plugin sends a mutation by GET, with no token: the core refuses it (403; 405 under lutece.mvc.action.getPolicy=refuse) -> link a confirmation view (view=…) whose page posts the action" % m.group(1))
         check_jquery(text, findings, jquery_declared)
         check_upload_widget(text, findings)
     findings.sort(key=lambda item: (item["line"], item["code"]))

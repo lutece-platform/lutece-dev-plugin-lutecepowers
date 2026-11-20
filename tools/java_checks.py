@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """java_checks.py — Java checks of verify-migration.sh that need more than a grep.
 
-Usage: java_checks.py <st04|mv01|hm01|cs03|wb10|wb11|da03|dp04|dp05|dp06|pi01|rl01|pd02|gi01|cd08|mv08|wg01|pd03|dp01|cd05> [project_root]
+Usage: java_checks.py <st04|mv01|hm01|cs03|wb10|wb11|da03|dp04|dp05|dp06|pi01|rl01|pd02|gi01|cd08|mv08|mv09|wg01|pd03|dp01|cd05> [project_root]
        java_checks.py --into DIR [project_root [check ...]]   (the checks, all by default, each into DIR/<check>)
 
 st04  a type of the project that CDI must resolve (an @Inject point, CDI.current( ).select( X.class ).get( )) while
@@ -14,8 +14,8 @@ mv01  an admin MVC bean whose @Controller enables the security token, rendering 
 hm01  a Home in the v8 form: a plain Home is static and has no getInstance( ); a portlet home is an
       @ApplicationScoped, non-final bean with a public no-arg constructor (the core creates it by reflection) whose
       getInstance( ) returns CDI.current( ).select( X.class ).get( ).
-cs03  an MVC controller comparing the request method with POST: a guard around the core defect that runs an
-      @Action on GET without its token (the core owns the fix; the e2e scenario carries core_defect).
+cs03  an MVC controller comparing the request method with POST: the core checks the token of an @Action whatever
+      the method and decides what a GET to an action gets (lutece.mvc.action.getPolicy); the guard goes.
 wb10  a @RequestScoped admin bean calling the inherited getPlugin( ): PluginAdminPageJspBean.init sets the plugin
       from the plugin_name parameter only, so a fresh bean per request holds null on every request without it.
 wb11  a request parameter HTML-escaped by hand: the core XSS filter (sanitizeFilterMode, on by default for admin and
@@ -42,6 +42,9 @@ cd08  a CDI.current( ) lookup inside an instance method of a CDI bean: the bean 
       @Inject @Any Instance<X> for an extension point, an optional bean or a name known at run time).
 mv08  an @Pager whose defaultItemsPerPage names a property key that no properties file under webapp/WEB-INF/conf
       declares (the project's, or the core's in ~/.lutece-references): the core reads it with getOptionalValue( ).orElse( 50 ), so the pager shows 50 items silently.
+mv09  a data parameter named action_… or view_… (a PARAMETER_* constant, a name given to getParameter, addParameter
+      or @RequestParam, a URL parameter, a template field that is not a submit button) whose suffix is no @Action or
+      @View of the project and that no submit button of its templates carries: MVCUtils.getAction and getView read the first such parameter as the action or the view.
 wg01  in a project that filters by workgroup (AdminWorkgroupService.getAuthorizedCollection or isAuthorized), an admin
       JspBean method loading a workgroup resource (AdminWorkgroupResource) by its id without that check, done in the method
       or in a method of the project it calls: the listing filters by workgroup, the id typed in the url does not.
@@ -316,8 +319,8 @@ def hm02(root):
 
 
 def cs03(root):
-    """MVC controllers comparing the request method with POST: a guard around the core defect that runs an @Action
-    on GET without its token; the core owns the fix, the e2e scenario carries core_defect."""
+    """MVC controllers comparing the request method with POST: the core checks the token of an @Action whatever the
+    method and applies lutece.mvc.action.getPolicy to a GET, so the guard repeats it."""
     out = []
     for path, raw in sorted(sources(root).items()):
         code = strip(raw)
@@ -327,8 +330,8 @@ def cs03(root):
         names = "|".join(['"POST"'] + [re.escape(c) for c in sorted(consts)])
         m = re.search(r"(?:%s)\s*\.\s*equals(?:IgnoreCase)?\s*\(\s*\w+\s*\.\s*getMethod|getMethod\s*\(\s*\)\s*\.\s*equals(?:IgnoreCase)?\s*\(\s*(?:%s)" % (names, names), raw)
         if m:
-            out.append("%s:%d: request method compared with POST in a @Controller: remove the guard, the core owns the GET "
-                       "defect (rules/web-bean.md), its e2e scenario carries core_defect" % (os.path.relpath(path, root), raw[:m.start()].count("\n") + 1))
+            out.append("%s:%d: request method compared with POST in a @Controller: remove the guard, the core checks the token "
+                       "of an @Action whatever the method (lutece.mvc.action.getPolicy, rules/web-bean.md)" % (os.path.relpath(path, root), raw[:m.start()].count("\n") + 1))
     return out
 
 
@@ -922,6 +925,54 @@ def mv08(root):
     return out
 
 
+MVC_PREFIXED = r"((?:action|view)_(\w+))"
+MVC_JAVA_PARAM = re.compile(r"\bString\s+PARAM(?:ETER)?_\w+\s*=\s*\"%s\"|\b(?:getParameter|getParameterValues|addParameter)\s*\(\s*\"%s\""
+                            r"|@RequestParam\s*\(\s*(?:value\s*=\s*)?\"%s\"" % (MVC_PREFIXED, MVC_PREFIXED, MVC_PREFIXED))
+MVC_URL_PARAM = re.compile(r"[?&](?:amp;)?%s=" % MVC_PREFIXED)
+MVC_FIELD = re.compile(r"<(@?[\w.]+)\b[^<>]*?\bname\s*=\s*['\"]%s['\"][^<>]*>" % MVC_PREFIXED)
+MVC_BUTTON = re.compile(r"^@?\w*[bB]utton|\btype\s*=\s*['\"](?:submit|image|button)['\"]")
+
+
+def mvc_names(files):
+    """The values of the @Action and @View annotations of the project, constants resolved."""
+    consts, refs = {}, []
+    for raw in files.values():
+        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", raw, flags=re.S)
+        consts.update(re.findall(r"\bString\s+(\w+)\s*=\s*\"([^\"]*)\"\s*;", code))
+        for m in re.finditer(r"@(?:Action|View)\s*\(([^()]*)\)", code):
+            v = re.search(r"\bvalue\s*=\s*(\"[^\"]*\"|[\w.]+)", m.group(1)) or re.match(r"\s*(\"[^\"]*\"|[\w.]+)\s*(?:,|$)", m.group(1))
+            if v:
+                refs.append(v.group(1))
+    return {r[1:-1] if r.startswith('"') else consts.get(r.split(".")[-1]) for r in refs}
+
+
+def mv09(root):
+    """Data parameters named action_… or view_…, which the MVC dispatch reads as an action or a view name; a name
+    whose suffix is an @Action or a @View of the project, and the name of a submit button of its templates, are the
+    intended use."""
+    files = sources(root)
+    known = mvc_names(files)
+    out, buttons = [], set()
+    for path, raw in sorted(files.items()):
+        code = re.sub(r"/\*.*?\*/|//[^\n]*", lambda c: re.sub(r"[^\n]", " ", c.group(0)), raw, flags=re.S)
+        for m in list(MVC_JAVA_PARAM.finditer(code)) + list(MVC_URL_PARAM.finditer(code)):
+            groups = [g for g in m.groups() if g]
+            out.append((path, code[:m.start()].count("\n") + 1, groups[0], groups[1]))
+    for path in sorted(glob.glob(os.path.join(root, "webapp", "WEB-INF", "templates", "**", "*.html"), recursive=True)):
+        raw = read_source(path)
+        for m in MVC_FIELD.finditer(raw):
+            if MVC_BUTTON.search(m.group(1)) or MVC_BUTTON.search(m.group(0)[len(m.group(1)) + 1:]):
+                buttons.add(m.group(2))
+            else:
+                out.append((path, raw[:m.start()].count("\n") + 1, m.group(2), m.group(3)))
+        for m in MVC_URL_PARAM.finditer(raw):
+            out.append((path, raw[:m.start()].count("\n") + 1, m.group(1), m.group(2)))
+    return ["%s:%d: parameter %s: the MVC dispatch reads it as the %s '%s' (an XPage answers 403, no such action); rename it, "
+            "the action_ and view_ prefixes name the submit button clicked (rules/web-bean.md)"
+            % (os.path.relpath(p, root), n, name, name.split("_")[0], suffix)
+            for p, n, name, suffix in sorted(set(out)) if suffix not in known and name not in buttons]
+
+
 def wg01(root):
     """Admin methods loading a workgroup resource by its id without asking the workgroup service whether the user may."""
     files = sources(root)
@@ -979,7 +1030,7 @@ def pd03(root):
 
 
 CHECKS = {"dp01": dp01, "dp04": dp04, "dp05": dp05, "dp06": dp06, "pi01": pi01, "rl01": rl01, "pd02": pd02, "gi01": gi01,
-          "cd05": cd05, "cd08": cd08, "mv08": mv08, "wg01": wg01, "pd03": pd03, "mv01": mv01, "st04": st04, "cs03": cs03,
+          "cd05": cd05, "cd08": cd08, "mv08": mv08, "mv09": mv09, "wg01": wg01, "pd03": pd03, "mv01": mv01, "st04": st04, "cs03": cs03,
           "wb10": wb10, "wb11": wb11, "da03": da03, "hm01": hm01, "hm02": hm02}
 
 

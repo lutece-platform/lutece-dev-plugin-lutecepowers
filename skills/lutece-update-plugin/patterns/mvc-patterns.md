@@ -73,14 +73,14 @@ public String doCreate(@Validated({ValidationGroups.Creation.class}) @ModelAttri
 Return JSON/XML directly from a method (no template rendering).
 
 ```java
-@Action("getData")
+@View("getData")
 @ResponseBody
 public List<MyItem> getData(@RequestParam("page") int nPage) {
     return MyItemHome.getItemsList(nPage, ITEMS_PER_PAGE);
 }
 ```
 
-Used for AJAX pagination with the `paginationAjax` macro — the macro is in core `webapp/WEB-INF/templates/admin/themes/tabler/components/pagination/paginationAdmin.ftl`. GET requests are never filtered by the CSRF filter; add `securityTokenDisabled = true` only if the endpoint is called by POST without a form token.
+Used for AJAX pagination with the `paginationAjax` macro — the macro is in core `webapp/WEB-INF/templates/admin/themes/tabler/components/pagination/paginationAdmin.ftl`. A read is a `@View`: the token filter checks only the `@Action` a request names. An `@Action` a script calls without the form token needs `securityTokenDisabled = true`, only when it changes nothing.
 
 ## 6. @RequestBody
 
@@ -133,6 +133,25 @@ Policy and mechanism: `rules/web-bean.md` § CSRF Policy. Migration steps for a 
    }
    ```
    Forms never nest: a `<form>` inside another is dropped by the browser, and its fields post with the outer one.
+8. Rename every data parameter named `action_…` or `view_…` (constants, template fields, URLs built in Java, in
+   properties and in SQL): once the bean is a `@Controller`, the dispatch reads it as an action or a view name
+   (`rules/web-bean.md` § Parameter names, MV09). A v7 XPage carrying a return URL in `action_successful` answers 403
+   on every page that receives it; it becomes `success_url`.
+9. A v7 XPage or JSP that chose its page with `action=<name>` (`Portal.jsp?page=x&action=changePassword`): those
+   pages become `@View`s and every URL the project produces says `view=<name>`: Java, templates, mail templates,
+   properties, and the `core_datastore` rows of the SQL scripts (public URLs of an authentication module: the init
+   script and an upgrade script for the installed rows). Left as `action=`, the URL names an action and is refused
+   without a token (403). Links already sent (mails, bookmarks) stay served by an action that only redirects:
+   ```java
+   @Action( value = VIEW_CHANGE_PASSWORD, securityTokenDisabled = true )
+   public XPage doLegacyChangePassword( HttpServletRequest request )
+   {
+       return redirectView( request, VIEW_CHANGE_PASSWORD );
+   }
+   ```
+   A fallback written in `getPage( )` is never reached: the token filter answers before the page is called. Each such
+   GET logs a WARN of `lutece.security` under the default `lutece.mvc.action.getPolicy=log`, and is refused (405) under
+   `refuse` unless `lutece.mvc.action.getPolicy.allowed` lists `<xpage name>:<action>`.
 
 Non-MVC beans (no `@Controller`, portlets): keep `getSecurityTokenService().getToken()/validate()` (inherited accessor), never `SecurityTokenService.getInstance()`.
 

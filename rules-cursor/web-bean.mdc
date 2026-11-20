@@ -193,6 +193,25 @@ A portlet bean (`PortletJspBean`, no `@Controller`): the common portlet form (`c
 as `_csrftoken`; its other mutations carry their own token (`skills/lutece-update-plugin/patterns/mvc-patterns.md`
 §11).
 
+## Parameter names — never `action_…` or `view_…` for data
+
+`MVCUtils.getAction` reads the `action` parameter and, without one, takes the first parameter whose name starts with
+`action_` as the action (`action_save` → action `save`); `getView` does the same with `view` and `view_`. That is how a
+form with several submit buttons names what was clicked (`<@button type='submit' name='action_modifyItem' />`,
+`name='view_manageItems'` to cancel). The prefixes belong to that use: no data parameter, form field or URL parameter
+is named `action_…` or `view_…` (MV09).
+
+- XPage with `securityTokenEnabled = true`: `SecurityTokenFilterSite` checks the token of whatever action the request
+  names, before the page runs and on a GET too (`lutece.mvc.action.getPolicy`, `log` by default, checks the token).
+  `Portal.jsp?page=x&view=changePassword&action_successful=…` names the action `successful`: 403, the view is never
+  called.
+- Back office: the name is checked, or run, when a controller declares an action of that name; a `view_…` field that
+  matches a view renders that view instead of running the posted action (views dispatch first). Otherwise the log
+  carries `No method found to process action|view`.
+
+Name the data for what it holds (`success_url`, `display_mode`). The same holds for a field a module adds to a form
+another plugin's controller receives (entry type, workflow task).
+
 ## Request parameters arrive sanitized
 
 The core `SafeRequestFilter` (`/jsp/admin/*` and `/jsp/site/*`, `lutece.safe.request.*.sanitizeFilterMode=true` by
@@ -239,4 +258,4 @@ AdminUser( ), RIGHT_X )` (library-lutece-unit-testing) then `bean.init( request,
 
 ## Pagination (list views)
 
-Use `@Inject @Pager IPager` for CDI-managed pagination (recommended). The `@Pager` qualifier configures paginator name, list bookmark, default items per page, and base URL. Call `_pager.withListItem(list).populateModels(request, model, getLocale())`. For AJAX tables, add a `@ResponseBody` endpoint and use the `paginationAjax` macro. Full example: core `web/style/PortletTemplateJspBean.java`; `defaultItemsPerPage` names a property, not a number, declared in the plugin's properties (MV08: an undeclared key pages by 50 whatever is configured).
+Use `@Inject @Pager IPager` for CDI-managed pagination (recommended). The `@Pager` qualifier configures paginator name, list bookmark, default items per page, and base URL. Call `_pager.withListItem(list).populateModels(request, model, getLocale())`. For AJAX tables, add a `@ResponseBody` endpoint and use the `paginationAjax` macro. Full example: core `web/style/PortletTemplateJspBean.java`; `defaultItemsPerPage` names a property, not a number, declared in the plugin's properties (MV08: an undeclared key pages by 50 whatever is configured). `withListItem` and `withIdList` return the pager to its first page; a bean that keeps its own page index resets it when a filter changes, otherwise the filtered list opens on a page it no longer has.

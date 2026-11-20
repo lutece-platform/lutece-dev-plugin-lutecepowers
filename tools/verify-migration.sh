@@ -201,7 +201,7 @@ js07_scan() {
 }
 
 JC_PIDS=()
-for checks in "wg01 cd08 cd05" "dp01 dp04 dp05 dp06 pi01 rl01 pd02 gi01 mv08 pd03 mv01 st04 cs03 wb10 wb11 da03 hm01 hm02"; do
+for checks in "wg01 cd08 cd05" "dp01 dp04 dp05 dp06 pi01 rl01 pd02 gi01 mv08 mv09 pd03 mv01 st04 cs03 wb10 wb11 da03 hm01 hm02"; do
     "$LP_PYTHON" "$SCRIPT_DIR/java_checks.py" --into "$BG_DIR" . $checks >/dev/null 2>&1 &
     JC_PIDS+=("$!")
 done
@@ -774,6 +774,12 @@ COUNT=0; [ -n "$MV08_MATCHES" ] && COUNT=$(echo "$MV08_MATCHES" | wc -l)
 if [ "$COUNT" -eq 0 ]; then emit "MV08" "PASS" "Every @Pager items-per-page property is declared" 0
 else emit "MV08" "WARN" "@Pager defaultItemsPerPage names an undeclared property: the pager shows 50 items whatever is configured" "$COUNT" "$MV08_MATCHES"; fi
 
+# MV09: a data parameter named action_… or view_…, read by the MVC dispatch as an action or a view name (java_checks.py mv09).
+MV09_MATCHES=$(jc mv09)
+COUNT=0; [ -n "$MV09_MATCHES" ] && COUNT=$(echo "$MV09_MATCHES" | wc -l)
+if [ "$COUNT" -eq 0 ]; then emit "MV09" "PASS" "No data parameter is named action_… or view_…" 0
+else emit "MV09" "WARN" "Data parameter named action_… or view_…: the MVC dispatch reads it as an action or a view name (403 on an XPage); rename it" "$COUNT" "$MV09_MATCHES"; fi
+
 # WG01: an admin method loading a workgroup resource by its id without the workgroup check (java_checks.py wg01).
 WG01_MATCHES=$(jc wg01)
 COUNT=0; [ -n "$WG01_MATCHES" ] && COUNT=$(echo "$WG01_MATCHES" | wc -l)
@@ -857,7 +863,7 @@ if [ "$COUNT" -eq 0 ]; then emit "MV01" "PASS" "Admin pages carry the security t
 else emit "MV01" "FAIL" "Admin page rendered from a new HashMap without the enabled security token: its forms are refused (fill Models, call getPage( title, template ))" "$COUNT" "$MV01_MATCHES"; fi
 
 check_grep "MV02" 'AbstractPaginatorJspBean' "src/" "FAIL" "AbstractPaginatorJspBean -> @Pager IPager"
-# MV05: a @View that calls a do* @Action method of its bean runs that action on a GET, which the token filter never
+# MV05: a @View that calls a do* @Action method of its bean runs that action on the request of the view, which the token filter never
 # checks (it only reads the action named in the request): a link followed by a crawler, a prefetch or an <img> then
 # writes. The view asks for a confirmation whose form posts the action instead (AdminMessage TYPE_CONFIRMATION).
 # MV06: addError( ... ) then a redirect from a @View of an admin bean: the message only travels from an @Action, the
@@ -883,7 +889,7 @@ for path in sys.stdin.read().split():
         if actions:
             for call in re.finditer(r"\b(%s)\s*\(" % "|".join(map(re.escape, sorted(actions))), body):
                 line = text.count("\n", 0, start + call.start()) + 1
-                print("MV05\t%s:%d: @View %s calls @Action %s: the action runs on a GET, unchecked by the token filter" % (path, line, m.group(1), call.group(1)))
+                print("MV05\t%s:%d: @View %s calls @Action %s: the action runs on the request of the view, unchecked by the token filter" % (path, line, m.group(1), call.group(1)))
         if admin:
             for err in re.finditer(r"\baddError\s*\(", body):
                 if re.search(r"\bredirect(View)?\s*\(", body[err.end():]):
@@ -895,7 +901,7 @@ for path in sys.stdin.read().split():
 fi
 COUNT=0; [ -n "$MV05_MATCHES" ] && COUNT=$(echo "$MV05_MATCHES" | wc -l)
 if [ "$COUNT" -eq 0 ]; then emit "MV05" "PASS" "No @View runs an @Action of its bean" 0
-else emit "MV05" "WARN" "@View calling an @Action: the write runs on a GET without token (confirm, then post the action)" "$COUNT" "$MV05_MATCHES"; fi
+else emit "MV05" "WARN" "@View calling an @Action: the write runs on the request of the view, without token (confirm, then post the action)" "$COUNT" "$MV05_MATCHES"; fi
 COUNT=0; [ -n "$MV06_MATCHES" ] && COUNT=$(echo "$MV06_MATCHES" | wc -l)
 if [ "$COUNT" -eq 0 ]; then emit "MV06" "PASS" "No admin @View loses an error on a redirect" 0
 else emit "MV06" "WARN" "addError then redirect from an admin @View: the next page shows no error (answer an AdminMessage TYPE_STOP)" "$COUNT" "$MV06_MATCHES"; fi
@@ -971,7 +977,7 @@ for dirpath, _, files in os.walk("webapp/WEB-INF/templates"):
             for m in re.finditer(r"\$\{\s*token\b", block.group(1)):
                 lines.add(line_of(text, block.start(1) + m.start()))
         for i in sorted(lines):
-            print("%s:%d: the token rides a GET link to an action or a script: move that mutation to a POST form first (TD71), never drop the manual check while the action is reachable by GET: the core runs an @Action on GET without its token" % (path, i))
+            print("%s:%d: the token rides a GET link to an action or a script: move that mutation to a POST form first (TD71), then leave the token to the framework: with securityTokenEnabled the core refuses a GET to an action without its _csrftoken (403)" % (path, i))
 PY
 )
     fi
@@ -1065,12 +1071,12 @@ COUNT=0; [ -n "$ST04_MATCHES" ] && COUNT=$(echo "$ST04_MATCHES" | wc -l)
 if [ "$COUNT" -eq 0 ]; then emit "ST04" "PASS" "Every project type CDI resolves has a bean" 0
 else emit "ST04" "FAIL" "Project type resolved by CDI with no bean: the lookup is unsatisfied at deployment (give it a scope or a producer)" "$COUNT" "$ST04_MATCHES"; fi
 
-# CS03: a @Controller comparing the request method with POST works around the core defect that runs an @Action on GET
-# without its token; the core owns the fix, the e2e scenario carries core_defect (java_checks.py).
+# CS03: a @Controller comparing the request method with POST repeats what the core does: it checks the token of an
+# @Action whatever the method and applies lutece.mvc.action.getPolicy to a GET (java_checks.py).
 CS03_MATCHES=$(jc cs03)
 COUNT=0; [ -n "$CS03_MATCHES" ] && COUNT=$(echo "$CS03_MATCHES" | wc -l)
-if [ "$COUNT" -eq 0 ]; then emit "CS03" "PASS" "No plugin guard around the core GET token defect" 0
-else emit "CS03" "WARN" "Request method guard in a @Controller: the core runs an @Action on GET without its token, a core defect to report, not to work around; remove the guard, keep the e2e scenario with core_defect" "$COUNT" "$CS03_MATCHES"; fi
+if [ "$COUNT" -eq 0 ]; then emit "CS03" "PASS" "No request method guard in a @Controller" 0
+else emit "CS03" "WARN" "Request method guard in a @Controller: the core checks the token of an @Action whatever the method and decides what a GET to an action gets (lutece.mvc.action.getPolicy); remove the guard" "$COUNT" "$CS03_MATCHES"; fi
 
 # WB10: PluginAdminPageJspBean.init sets the plugin from the plugin_name parameter only; a @RequestScoped bean is new on
 # every request, so its inherited getPlugin( ) is null on each request that does not carry it (java_checks.py wb10).
