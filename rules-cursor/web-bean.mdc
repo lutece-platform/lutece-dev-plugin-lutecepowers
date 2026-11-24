@@ -106,6 +106,8 @@ or receives a value, checks it again on the server and refuses otherwise.
 - User level: an action on a user or a right applies the level rules its view applied (core `RightJspBean`).
 - Every submitted value (right, user, workgroup, class name) is one the form offered: compare it with the list the view
   built, never trust an id or a list from the request.
+- A removal refused while the object is in use tests everything the removal deletes (its children, what depends on
+  them), in the confirmation view and again in the action.
 
 The CSRF token proves the form came from the application, not that the user may act on the object.
 
@@ -120,6 +122,10 @@ A request value kept in session (a filter, a search text, selected ids) is valid
 with `NumberUtils.toInt` or a try-parse helper, a date parsed, a choice among the allowed values. An invalid value is
 ignored (no filter), never stored: stored, it fails again at every rendering of the page that reads the session
 (plugin-forms LUT-34814 numeric filters, LUT-34815 date filter: the multiview failed at every opening).
+
+An action validates before it writes into a session object: a value set on the session `_item` and then refused stays
+there, and the same form submitted again finds nothing changed and passes. An action loads what it needs from the
+request, never from a field a view was supposed to set: a second tab has reset it.
 
 ## CSRF Policy — `securityTokenEnabled = true` (single source of truth)
 

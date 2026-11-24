@@ -80,11 +80,13 @@ proves the fix does not break the page.
 
 Before keeping the test, run it on the code before the fix:
 
-1. Revert only the fixed files (`git stash push -- <files>`, or `git show <base>:<file> > <file>` for a branch).
+1. Revert only the fixed files: `git diff -- <files> > <patch>` then `git checkout -- <files>`, or
+   `git show <base>:<file> > <file>` for a branch. Never `git stash`: the worktrees of a repository share one stash,
+   two runs in parallel swap their changes.
 2. Run the build of `rules/testing.md` and read `target/surefire-reports/`.
 3. The test fails on the assertion of the fix. A `ParseException` (`?html` on a template not migrated), a missing
    template or a compile error proves nothing: adapt the test until the assertion itself fails.
-4. Restore the fix, run again: green.
+4. Restore the fix (`git apply <patch>`), run again: green.
 
 Report the failing assertion of step 3 with the test (ticket, review).
 
