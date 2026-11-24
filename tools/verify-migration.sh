@@ -1902,7 +1902,7 @@ for f in sorted(glob.glob("src/sql/**/*.sql", recursive=True)):
             row = rows.pop(fid)[2]
             row.update({k: v for k, v in sets.items() if k != "id_right"})
             rows[sets.get("id_right", fid)] = (f, line, row)
-css = os.path.expanduser(os.environ.get("LUTECE_REFERENCES", "~/.lutece-references")) + "/lutece-core/webapp/themes/shared/css/tabler-icons.min.css"
+css = os.path.expanduser(os.environ.get("LUTECE_REFERENCES", "~/.lutece-references")) + "/lutece-core/webapp/themes/shared/css/vendor/tabler/tabler-icons.min.css"
 icons = set(re.findall(r"\.ti-([a-z0-9-]+):before", open(css, encoding="utf-8", errors="replace").read())) if os.path.isfile(css) else set()
 def unknown(value):
     m = re.fullmatch(r"\s*ti\s+ti-([a-z0-9-]+)\s*", value or "")
