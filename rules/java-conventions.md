@@ -40,6 +40,10 @@ paths:
 - Use parameterized messages: `AppLogService.getLogger( ).debug( "Found {} items", count )` — NOT string concatenation (LG01)
 - `isDebugEnabled()` guard is unnecessary with parameterized logging (LG02)
 
+## Maps keyed by an id
+
+- `map.computeIfAbsent( nId, k -> new ArrayList<>( ) )`, never `ArrayList::new` (nor `HashMap::new`, `HashSet::new`): on an `Integer` key the reference resolves to `new ArrayList( int capacity )` and allocates the id as capacity (`OutOfMemoryError` on a large id)
+
 **NON NEGOCIABLES RULES**
 - javadocs on each methods.
 - no inline comments in methods.
