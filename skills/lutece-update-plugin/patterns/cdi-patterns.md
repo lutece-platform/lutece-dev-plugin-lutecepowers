@@ -959,6 +959,11 @@ public class AgendaService
 }
 ```
 
+A plugin that stores the id of a back-office user (an assignment, a unit member, the agent of a slot) registers a
+listener on `BeanUtils.BEAN_ADMIN_USER_REMOVAL_SERVICE` the same way: `AdminUserJspBean` consults it before deleting
+a user and shows the refusal messages. Without a listener the user is deleted and the rows that reference it stay.
+A listener to read: `AdminUserAppointmentRemovalListener` of `gru-plugin-appointment`.
+
 The core registers its own listeners the same way, through an `@Inject` method taking the named service
 (`PageService.setRoleRemovalService`); a plugin uses the startup observer, since nothing may inject its bean (§22). The plugin's
 `init( )` loses what moved; a plugin class left with nothing but an empty `init( )` or constants is deleted, its constants
