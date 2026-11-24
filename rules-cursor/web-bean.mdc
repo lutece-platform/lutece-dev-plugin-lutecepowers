@@ -92,6 +92,10 @@ View and action constants share the same value for a given form: `VIEW_CREATE_EN
 3. Business logic: `EntityHome.create(entity)`
 4. Redirect: `redirectView(request, VIEW_MANAGE)` — `request` MUST be a method parameter
 
+`populate` first sets every boolean field of the bean to false (`BeanUtil.populate`), then writes the posted values. A
+modify action loads the row by the posted id before populating it, and sets back each boolean the form does not carry
+(a state, an active flag): otherwise saving the form turns it off.
+
 `BindingResult` API (`mvc/binding/BindingResult.java`): `isFailed()`, `getAllMessages()`, `getAllErrors()`, `getBindingErrors()`, `getValidationErrors()`, `getErrors(param)`. Each `ParamError` exposes `getMessage()` and `getParamName()`. No `hasErrors()` / `getDefaultMessage()` (Spring names).
 
 ## Access — an action checks again what its view filters
