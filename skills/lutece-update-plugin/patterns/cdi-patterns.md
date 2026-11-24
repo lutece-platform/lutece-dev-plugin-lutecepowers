@@ -918,6 +918,10 @@ public class MySearchIndexer implements SearchIndexer {
 }
 ```
 
+A document a `SearchIndexer` builds carries `SearchItem.FIELD_ROLE` (`Page.ROLE_NONE` when the resource has no role):
+with front-office authentication on, `LuceneSearchEngine` returns only the documents whose role is one of the user's
+or `none`, so a document without the field is never found.
+
 Common self-registration calls affected by this pattern:
 - `IndexationService.registerIndexer(this)`
 - `CacheService.registerCacheableService(this)`
