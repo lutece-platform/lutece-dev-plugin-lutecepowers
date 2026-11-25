@@ -261,6 +261,11 @@ controller JSP writes nothing after it (`rules/jsp-admin.md`).
 stores the column and order under that name (`core_admin_dashboard.dashboard_name`). Never override it with a
 translated label (plugin-captcha `CaptchaLutecePanelJspBean`); the title is translated in the template.
 
+A component whose template posts to a token-enabled controller puts the token of that action in its own model: the
+core adds `_csrftoken` to the forms of a template only when its model carries one, and no controller fills the model
+of a component: `model.put( SecurityTokenHandler.MARK_CSRF_TOKEN, securityTokenService.getToken( request, ACTION_X ) )`
+(core `EditorProfileJspBean`). The same holds for any renderer outside a controller.
+
 ## Unit tests of a JspBean
 
 A test registers a user before calling a view or an action: `AdminUserUtils.registerAdminUserWithRight( request, new
