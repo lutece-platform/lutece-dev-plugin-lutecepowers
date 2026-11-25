@@ -146,6 +146,7 @@ What the core does (`SecurityTokenHandler`, `SecurityTokenFilterAdmin`, `Securit
   - **A fresh token before each submission**, recommended for a page that posts by script (several forms, repeated submissions): a GET `@View` with `@ResponseBody` returns a token in its JSON body, the script fetches it with `cache: 'no-store'` just before each POST and sends it as `_csrftoken` (core `themes/admin/shared/js/editors/lutece-editor-upload.js`).
 - **Never a token in a URL**: no token in a link, in a GET form or in a redirect URL. A `@View` that only displays (its forms post no action) renders without `_csrftoken` in its model, otherwise the core writes it into its GET search form (module-mylutece-users `MyLuteceSearchUserJspBean.getManageMyLuteceSearchUsers` removes it).
 - **Opt-out per action**: `@Action( value = ACTION_X, securityTokenDisabled = true )` — only for actions that do not change state (AJAX reads). Never on an action that changes state.
+- **No method without `@Action`/`@View` is named `do…` in the controller**, overloads and private helpers included: `SecurityTokenHandler.registerActions` disables the token of every action whose name is the name of such a method. A helper `doModifyField( request, boolean )` beside `@Action( "doModifyField" )` lets that action through without a token. A test posts every action without a token and expects the refusal.
 
 ```java
 @View( value = VIEW_CONFIRM_REMOVE_TASK, securityTokenAction = ACTION_REMOVE_TASK )
