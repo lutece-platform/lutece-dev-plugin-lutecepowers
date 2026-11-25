@@ -220,6 +220,9 @@ is named `action_…` or `view_…` (MV09).
 - Back office: the name is checked, or run, when a controller declares an action of that name; a `view_…` field that
   matches a view renders that view instead of running the posted action (views dispatch first). Otherwise the log
   carries `No method found to process action|view`.
+- A request naming both a view and an action runs the view, never the action (`findViewAnnotedMethod` is tried
+  first): a form submitted by an `action_…` button carries no `view=` in its `action` URL; its identifiers are hidden
+  fields.
 
 Name the data for what it holds (`success_url`, `display_mode`). The same holds for a field a module adds to a form
 another plugin's controller receives (entry type, workflow task).
