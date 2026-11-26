@@ -70,6 +70,12 @@ public @interface MyQualifier
 
 Usage: `CDI.current().select( SomeService.class, MyQualifier.Literal.INSTANCE ).get();`
 
+## Code reached without a request
+
+An indexer or a daemon calls page, portlet and content code with `request == null` (core `PageIndexer`:
+`getPageContent( nIdPage, 0, null )`). A method that receives the request tests it before it reads a session, a
+user or a role from it; a visibility or role check answers for an anonymous visitor when the request is null.
+
 ## Events (CDI)
 
 - Fire synchronous: `CDI.current().getBeanManager().getEvent().fire(new MyEvent(...))` — triggers `@Observes` observers

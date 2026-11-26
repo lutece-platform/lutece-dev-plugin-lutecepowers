@@ -17,6 +17,7 @@ paths:
 - The getter and setter match the column type of the create script: `getInt`/`setInt` on a `varchar` column throws `cannot be decoded as Integer` on a non-numeric value (MariaDB driver) and casts every row on a bound number (no index). A v7 id column declared as text is changed with an upgrade script, never in the create script alone (DA03).
 - `executeUpdate()` for INSERT/UPDATE/DELETE, `executeQuery()` for SELECT
 - `daoUtil.next()` with `if` for single row, `while` for collections
+- A DAO queries the tables of its own plugin only. What the core or another plugin stores is read through its API (`AdminWorkgroupService`, `RBACService`, the other plugin's Home or service), and the values go into the query as parameters
 
 ## Portable SQL
 
