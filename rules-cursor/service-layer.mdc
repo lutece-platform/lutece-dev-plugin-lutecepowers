@@ -132,6 +132,25 @@ Never `CryptoService.encrypt( nIdAction + nIdUser + … + strSecret, "SHA-256" )
 before the concatenation, so two sets of values with the same sum carry the same key. Never `StringUtils.equals` on a
 signature, and check both values for null first. `hmacSHA256` keys with the application crypto key (core `CryptoService`).
 
+## Session and administrator accounts
+
+- No server state keyed by the session id (a map, a cache or a row keyed by `session.getId( )`, a captcha or upload
+  store): `SecurityService.registerUser` gives the session a new id when a user signs in, and the entry is orphaned.
+  Keep such state in session attributes, `changeSessionId` keeps them. An authentication module that registers the
+  user again on each request passes a user with the same `getName( )`, otherwise the id changes each time.
+- An administrator's password changes through `AdminUserHome.update( user, PasswordUpdateMode.UPDATE )`, an account is
+  removed through `AdminUserHome.remove`: they end the back office sessions of that administrator
+  (`AdminUserCredentialsService`). A write in SQL or through another DAO is seen only when the cache entry expires.
+
+## Imports, exports and shared configuration
+
+- An import (JSON of a form, a step) resolves every id of the file to an object of the same file, and checks all the
+  references before it writes anything.
+- An export run in the background gets a copy of the filters taken when the rights were checked, never the session
+  objects the user can still change.
+- An upload that replaces part of a shared configuration (a singleton, an application-scoped bean) is validated
+  before the configuration changes: a refused save leaves it as it was.
+
 ## Cache Integration
 
 - Extend `AbstractCacheableService<K, V>` for cacheable services

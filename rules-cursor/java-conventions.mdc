@@ -43,6 +43,10 @@ alwaysApply: false
 
 - `map.computeIfAbsent( nId, k -> new ArrayList<>( ) )`, never `ArrayList::new` (nor `HashMap::new`, `HashSet::new`): on an `Integer` key the reference resolves to `new ArrayList( int capacity )` and allocates the id as capacity (`OutOfMemoryError` on a large id)
 
+## Lists that callers modify
+
+- `Stream.toList( )`, `List.of( )` and `Collections.unmodifiable…` return lists that throw on `add`. A list kept in the session, held by a business object whose getter callers add to (`getUser( ).getUserWorkgroups( ).add( … )` in the core `AdminWorkgroupJspBean`), or handed to code that may change it is built with `Collectors.toCollection( ArrayList::new )`; a test changes the object after the operation that rebuilt it
+
 **NON NEGOCIABLES RULES**
 - javadocs on each methods.
 - no inline comments in methods.

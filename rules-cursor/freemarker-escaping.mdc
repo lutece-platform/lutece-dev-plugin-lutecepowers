@@ -103,6 +103,11 @@ ends the string).
 - A value that may be a string or markup (a capture, a macro parameter that accepts HTML) is tested with
   `?is_markup_output` before any string built-in (`?starts_with`, `==`, `?trim`), as the core `button.ftl` does for
   `buttonIcon`: `<#if p?is_markup_output>${p}<#elseif p?starts_with('<svg')>${p?no_esc}<#else>…</#if>`.
+- An SVG image that comes from data (a site property, a logo set in the back office) is written with the core
+  method `${safeSvg( svg )}` (`SafeSvgMethod`, `SvgSanitizer`), never with `?no_esc`: it parses the SVG as XML and
+  keeps the drawing elements and presentation attributes only (no script, `on*`, `href`, `style`, `id`,
+  `foreignObject`, `url( )`). The HTML sanitizers do not fit SVG: OWASP drops `viewBox` and lets a self-closing
+  `<path/>` swallow its siblings.
 - A message of a bundle read from Java (`I18nService.getLocalizedString`) and put in the model, a `ReferenceList`, a
   title or a default label is text: its value holds no entity and no tag, it is escaped where it is written. Write the
   character: `labelAll=<All>`, not `&lt;All&gt;`; a no-break space, not `&nbsp;`. A `#dskey{…}` or `#i18n{…}` in it is

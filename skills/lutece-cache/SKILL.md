@@ -27,6 +27,9 @@ The JCache methods inherited from `AbstractCacheableService` (`get()`, `put()`, 
 `putIfAbsent()`, …) are safe on a disabled cache, the default state in the datastore: a read misses, a write is
 ignored. Only `invoke()` and `invokeAll()` throw `IllegalStateException` then. `isCacheEnable( )` tells whether the
 cache is active; there is no `isCacheAvailable( )` method, do not write one, it does not compile.
+A security check never depends on an entry being in a cache: a revocation, a lock or a one-time token kept only in
+a cache protects nothing while the cache is disabled. Read through the cache (get, on a miss load from the database,
+put) so that the database decides.
 
 ```java
 import fr.paris.lutece.portal.service.cache.AbstractCacheableService;

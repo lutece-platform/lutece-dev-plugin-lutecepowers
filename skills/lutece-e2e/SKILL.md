@@ -238,6 +238,12 @@ unknown-id call answered gracefully. If the artefact enforces rights of its own,
 bench's own** `harness/db/seed-<target>.sql` and prove the refusal with it — the generic harness seeds no such
 account, because who is restricted from what is a property of the target. `templates/scenarios-negative-example.yaml`
 is the model.
+Seed that account with `reset_password=0`: a user created in the back office, or whose password another
+administrator set, must change it at first login when the advanced security parameters force it (`AdminUserJspBean`,
+`AdminUserService.isPasswordChangeForcedAfterReset`); the `login` step then lands on `ModifyDefaultUserPassword.jsp`
+and every screen after it redirects there. A helper that creates the account through the screens changes the
+password on that screen, then signs in again. A refused login is never retried: failures lock the access code, and
+the address too when `access_failures_max_ip` is set (`LuteceDefaultAdminAuthentication`).
 
 **A defect of the core the plugin must not work around** is
 proven by its scenario with `core_defect: "<the defect>"`: the report lists it under the core defects not handled

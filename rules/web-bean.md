@@ -39,6 +39,7 @@ without a dot (EL reads a dot as a property): `@Named( "myPluginCommentJspBean" 
 
 - `@Named("plugin.xpage.id")` + `@Controller` + extend `MVCApplication`. The `@Named` value MUST be `<plugin name>.xpage.<application-id>`: the core resolves the CDI bean by that name (`XPageAppService.registerXPageApplication`).
 - Declared in plugin.xml `<applications>` with `<application-id>` only, no `<application-class>`.
+- A view or an action that refuses (an object the user may not reach, a token the XPage checks itself) throws `AccessDeniedException`: `MVCApplication` answers 403 with one WARN line in `lutece.security`. Any other runtime exception is a 500.
 
 ### `@Controller` attributes (xpage, `fr.paris.lutece.portal.util.mvc.xpage.annotations.Controller`)
 
@@ -91,11 +92,24 @@ View and action constants share the same value for a given form: `VIEW_CREATE_EN
 1. Bind + validate: `@Valid @ModelAttribute Entity entity, BindingResult bindingResult` parameters (or `populate(entity, request)` + `validate(entity)` for legacy beans)
 2. On `bindingResult.isFailed()`: `model.put( MVCUtils.MARK_ERRORS, bindingResult.getAllErrors( ) )` and return the form view
 3. Business logic: `EntityHome.create(entity)`
-4. Redirect: `redirectView(request, VIEW_MANAGE)` — `request` MUST be a method parameter
+4. Redirect: `redirectView(request, VIEW_MANAGE)` — `request` MUST be a method parameter. A redirect to a URL the bean does not build (the login page of the authentication module, a configured page) goes through `AppPathService.getAbsoluteUrl( request, url )`: a relative URL resolves against the folder of the JSP (`jsp/admin/plugins/<plugin>/`), and a module's URL may already be absolute
 
 `populate` first sets every boolean field of the bean to false (`BeanUtil.populate`), then writes the posted values. A
 modify action loads the row by the posted id before populating it, and sets back each boolean the form does not carry
 (a state, an active flag): otherwise saving the form turns it off.
+
+A bean loaded from the database is populated with its editable properties only, never with the whole request
+(plugin-forms `AbstractJspBean.populateEditable` and `EditableFieldsRequest`). `BeanUtil.convertUnderscores` maps
+`id_form`, `idForm`, `id__form` to the same property, so a check after `populate` or a list of refused names misses a
+variant: compare the converted names with a list of the editable ones. Identifiers and nested objects (`logo.idFile`)
+are never in that list.
+
+A check that must hold whatever the action (a captcha, a validation control) sits in the one method every path goes
+through, the save, not in each action. Before fixing such a check, grep every caller of what it guards: a control
+played in two places stays open through the one not fixed.
+
+A helper that returns a URL for its caller to redirect to does not call `redirect( )` itself: the second redirect
+throws `IllegalStateException`.
 
 `BindingResult` API (`mvc/binding/BindingResult.java`): `isFailed()`, `getAllMessages()`, `getAllErrors()`, `getBindingErrors()`, `getValidationErrors()`, `getErrors(param)`. Each `ParamError` exposes `getMessage()` and `getParamName()`. No `hasErrors()` / `getDefaultMessage()` (Spring names).
 
@@ -109,8 +123,12 @@ or receives a value, checks it again on the server and refuses otherwise.
 - RBAC permission on the object: `RBACService.isAuthorized( … )`; for a page,
   `isAuthorizedAdminPage( nIdPage, PageResourceIdService.PERMISSION_MANAGE, user )` (`IPageService`).
 - User level: an action on a user or a right applies the level rules its view applied (core `RightJspBean`).
-- Every submitted value (right, user, workgroup, class name) is one the form offered: compare it with the list the view
-  built, never trust an id or a list from the request.
+- Every submitted value (right, role, user, workgroup, class name) is one the form offered: compare it with the list the
+  view built, never trust an id or a list from the request. The values of the target the user could not see or choose
+  stay as they are: they are not removed because the form did not post them (core `AdminUserJspBean`, roles and
+  workgroups).
+- An export or a bulk action works on exactly the rows the list view shows, with the same filters and checks.
+- A screen behind a second right (advanced parameters behind a feature right) checks that right in its actions too.
 - A removal refused while the object is in use tests everything the removal deletes (its children, what depends on
   them), in the confirmation view and again in the action.
 
@@ -134,10 +152,10 @@ request, never from a field a view was supposed to set: a second tab has reset i
 
 ## CSRF Policy — `securityTokenEnabled = true` (single source of truth)
 
-Set `securityTokenEnabled = true` on every `@Controller` (JspBean and XPage). This is the current core mechanism; manual `MARK_TOKEN` / `validate()` is legacy.
+Set `securityTokenEnabled = true` on every `@Controller` (JspBean and XPage). A controller left without it checks POST and the token itself in every action that writes, the front office actions that change a response being filled in included. This is the current core mechanism; manual `MARK_TOKEN` / `validate()` is legacy.
 
 What the core does (`SecurityTokenHandler`, `SecurityTokenFilterAdmin`, `SecurityTokenFilterSite`, `AppTemplateService`):
-- **Generation**: on each `@View` (and default view) a token is generated for the action named by `@View.securityTokenAction`, or by the view value when the attribute is empty. `getPage()`/`getXPage()` put it in the model under `_csrftoken` and `AppTemplateService` injects `<input type="hidden" name="_csrftoken">` into every `<form ...>` of the rendered template. Templates need NOTHING.
+- **Generation**: on each `@View` (and default view) a token is generated for the action named by `@View.securityTokenAction`, or by the view value when the attribute is empty. `getPage()`/`getXPage()` put it in the model under `_csrftoken` and `AppTemplateService` injects `<input type="hidden" name="_csrftoken">` into every `<form ... method="post">` of the rendered template. Templates need nothing but `method="post"` on a form that posts an action: a form without `method` is a GET form and gets no token (403 on submission).
 - **Validation**: the filter validates the token of every `@Action` of the controller. A missing or invalid token is answered 403 (page "Operation refused") with a WARN of the logger `lutece.security`.
 - **Action without POST**: an `@Action` requested by GET or HEAD follows `lutece.mvc.action.getPolicy` (`lutece.properties`): `log` by default (token checked, WARN naming the controller, the action and the referer), `refuse` answers 405. State-changing actions are POST forms.
 - **Confirm dialogs**: `@View( value = VIEW_CONFIRM_REMOVE, securityTokenAction = ACTION_REMOVE )` generates the token for the remove action; `AdminMessageService` / `SiteMessageService` confirmation pages pick it up from the session and post it with the confirmation form.
@@ -145,9 +163,11 @@ What the core does (`SecurityTokenHandler`, `SecurityTokenFilterAdmin`, `Securit
   - **One token per rendering** is enough when every submission leads to a new rendering (submit, action, redirect, view): every form of the page posts the same `_csrftoken`.
   - **One token per form** when several forms of one rendering can each be submitted without a new rendering (a results page, a new tab): the view calls `getSecurityTokenService( ).getToken( request, TOKEN_X )` once per form, puts each under its own model name, and each form posts its own as `_csrftoken` (module-mylutece-users `MyLuteceSearchUserJspBean`, import results). Each `getToken` call also writes its token into the MVC model as `_csrftoken` (`SecurityTokenService.fillSecurityToken`), overwriting the previous one: write in each form the token of its own model name, never rely on `_csrftoken` for the extra forms. Paginate beyond about 50 forms per key, or raise the property.
   - **A fresh token before each submission**, recommended for a page that posts by script (several forms, repeated submissions): a GET `@View` with `@ResponseBody` returns a token in its JSON body, the script fetches it with `cache: 'no-store'` just before each POST and sends it as `_csrftoken` (core `themes/admin/shared/js/editors/lutece-editor-upload.js`).
-- **Never a token in a URL**: no token in a link, in a GET form or in a redirect URL. A `@View` that only displays (its forms post no action) renders without `_csrftoken` in its model, otherwise the core writes it into its GET search form (module-mylutece-users `MyLuteceSearchUserJspBean.getManageMyLuteceSearchUsers` removes it).
+- **Never a token in a URL**: no token in a link, in a GET form or in a redirect URL. The core writes the token into posted forms only (`SecurityTokenHandler`), so a GET search form stays clean.
 - **Opt-out per action**: `@Action( value = ACTION_X, securityTokenDisabled = true )` — only for actions that do not change state (AJAX reads). Never on an action that changes state.
-- **No method without `@Action`/`@View` is named `do…` in the controller**, overloads and private helpers included: `SecurityTokenHandler.registerActions` disables the token of every action whose name is the name of such a method. A helper `doModifyField( request, boolean )` beside `@Action( "doModifyField" )` lets that action through without a token. A test posts every action without a token and expects the refusal.
+- **In a controller with an `@Action` or a `@View`, only `@Action` methods are actions**: a helper named `do…` is not one and changes no token check (`SecurityTokenHandler.registerActions`). A controller without any `@Action` or `@View` has every `do…` method handled without token: give it `@Action`s. A test posts every action without a token and expects the refusal.
+- **The back office page preview checks the token of an XPage action** like `Portal.jsp`: an XPage form that posts its token on the front office works in the preview, no other path.
+- **An exclusion in `*.securityTokenFilterAdmin.exclude` is removed** once the form posts its token: a leftover exclusion leaves the action unchecked.
 
 ```java
 @View( value = VIEW_CONFIRM_REMOVE_TASK, securityTokenAction = ACTION_REMOVE_TASK )
@@ -253,6 +273,13 @@ alert-message handler). From a `@View` the message is lost: the next page shows 
 (unknown or non-numeric id) answers an `AdminMessage` of type STOP (`redirect( request,
 AdminMessageService.getMessageUrl( request, key, AdminMessage.TYPE_STOP ) )`); an action that refuses its input
 uses `addError` + `redirectView` back to the form.
+
+## Uploads refused by the DOS guard
+
+The core `DosGuardFilter` refuses a large upload (above 10 KB, chunked bodies included) sent by the same client within
+`lutece.upload.dosguard.minInterval` (2 s) with HTTP 429. A script that sends several uploads queues them, or waits and
+retries on 429 with a message; behind a proxy the site declares it in `lutece.security.trustedProxies`, otherwise every
+user shares one address.
 
 ## Responses written by the bean
 

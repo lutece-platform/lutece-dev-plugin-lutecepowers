@@ -89,6 +89,8 @@ Each rule was observed on minikube or podman with two or three replicas behind i
   distinct addresses on minikube, 0 with `remoteIp`. Liberty reads `X-Forwarded-For` only from a proxy in the private ranges
   (default `proxies`); ingress-nginx replaces a client-supplied `X-Forwarded-For` by default, so a forged header changes
   nothing (verified). With a load balancer in front of the ingress, `use-forwarded-headers` must be set on ingress-nginx.
+  Without `remoteIp`, `SecurityUtil.getRealIp` reads the header only from the proxies listed in
+  `lutece.security.trustedProxies` (empty by default: the header is ignored, every user has the ingress address).
 - **`hazelcast.cache.invalidation.batch.enabled: false`** on the member: otherwise near-cache invalidations are batched and a
   change takes seconds to be visible on the other replicas.
 - **Liquibase**: run migrations from one instance only. Disable at startup with `-Dliquibase.enabled.at.startup=false` in

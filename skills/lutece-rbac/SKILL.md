@@ -243,6 +243,9 @@ for ( Entity entity : (List<Entity>) model.get( MARK_LIST ) )
 
 Requires `EntityAction` to implement `RBACAction` (return permission key via `getPermission()`).
 
+An action checks again what its view filtered (posted values, rows of an export, second right): `rules/web-bean.md`,
+section Access.
+
 ## Advanced — Helper Method
 
 CSRF is handled by the core when the `@Controller` has `securityTokenEnabled = true` (`rules/web-bean.md` § CSRF Policy): no `SecurityTokenService` injection nor `validate()` in the bean. The helper only checks RBAC:

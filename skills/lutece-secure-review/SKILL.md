@@ -27,7 +27,7 @@ semgrep --metrics=off --config ${LUTECEPOWERS_ROOT}/tools/semgrep src/java webap
 |---|---|---|
 | `lutece-html-markup-untrusted` | a request value in `HtmlMarkup.of`, `ofAll`, `MessageHtml.of` | `HtmlMarkup.ofSanitized`, `RichTextContentService.getMarkup`, or a `String` |
 | `lutece-template-source-untrusted` | a request value used as FreeMarker source (`getTemplateFromStringFtl`, `new Template`, `putTemplate`) | a template resource of the plugin, the value in the model |
-| `lutece-host-header-link` | a URL from `getBaseUrl( request )`, `getServerName( )`, `Host` reaching `MailService.send*` | a configured URL: `lutece.prod.url`, a plugin property |
+| `lutece-host-header-link` | a URL from `getBaseUrl( request )`, `getServerName( )`, `Host` reaching `MailService.send*` | `AppPathService.getTrustedBaseUrl( request )` (null: refuse the mail), a plugin property |
 | `lutece-open-redirect` | a request value, or a `str…Url` parameter, reaching `sendRedirect`, `redirect( request, url )`, the URL of `SiteMessageService.setMessage` or `AdminMessageService.getMessageUrl` | `SecurityUtil.isInternalRedirectUrlSafe( url, request )` (library-core-utils), a whitelist method, a view |
 | `lutece-js-dom-xss` | `dataset`, `getAttribute`, `.data( )`, `location` reaching `innerHTML`, `.html( )`, `insertAdjacentHTML`, `location.href` | `textContent`, `.text( )`, `setAttribute`, a URL check like `safeUrl()` |
 
@@ -65,6 +65,7 @@ an enum lookup, a rights check before the action) stops there: name the check.
 | front-office user data, stored or not | `AppPropertiesService` properties, `lutece.base.url` when set |
 | back-office content another administrator reads: rich text, form and step titles, mail and workflow templates | ids parsed as numbers, enum values, URLs built from `JSP_…` paths and ids |
 | `getBaseUrl( request )` when `lutece.base.url` is not set (default `config.properties`) | the context path, theme paths |
+| `X-Forwarded-For` read with `getHeader`, outside `SecurityUtil.getRealIp` | `SecurityUtil.getRealIp( request )` (library-core-utils): the header only from a proxy listed in `lutece.security.trustedProxies`, ignored when the list is empty |
 
 Back-office content is not trusted: an administrator with a narrow right attacks one with wider rights.
 
@@ -95,7 +96,21 @@ One fix per flow, at the place the contract names, without refactoring around it
   refuse `//`, `\`, other schemes), or a redirect to a view;
 - template source: keep the template in the plugin; a template stored in the database and edited in the back office
   is a design decision: report it, do not patch it;
-- mail link: build it from configuration, not from the request.
+- mail link: `AppPathService.getTrustedBaseUrl( request )`: the virtual host URL, `lutece.base.url`, or the request
+  host only when listed in `lutece.security.allowedHosts`; null means no trusted URL, and the mail is not sent. The
+  base URL kept in session comes from a request too: never build a link from it;
+- an action that compares a secret (the current password): check the CSRF token first, so that a forged request gets
+  no answer about the secret; a wrong secret counts as a login failure;
+- an anonymous form about an account (forgotten password, forgotten login): the same answer whether the account
+  exists or not;
+- client address (a block, a quota, a log by address): `SecurityUtil.getRealIp( request )`, never the header read
+  directly; a site behind a reverse proxy declares it in `lutece.security.trustedProxies` (`lutece.properties`);
+- login failures: lock the login, not the address. Failures counted by address lock every user behind the same proxy
+  or NAT together; a lock by address is off by default (`access_failures_max_ip=0`) and, when set, uses a threshold
+  higher than the one by login (`LuteceDefaultAdminAuthentication` of the core, `BaseAuthentication.processLogin` of
+  mylutece-database);
+- signing a user out: `logoutUser` then `unregisterUser`; `logoutUser` returns early when it cannot read the user
+  (external authentication module), and the user cached for the request outlives `session.invalidate( )`.
 
 Propose the fixes; apply them only when the user asks, one track at a time (XSS, SSTI, redirect, accessibility and
 performance never share a commit).

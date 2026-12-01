@@ -90,6 +90,8 @@ See `dependency-convergence.md` for the Jakarta EE 10 baseline and the enforcer 
 - Use `MockHttpServletRequest` / `MockHttpServletResponse` from `fr.paris.lutece.test.mocks`
 - NEVER use `fr.paris.lutece.test.MokeHttpServletRequest` (v7 legacy, removed in v8)
 - For CDI beans in tests, use `@Inject` with Weld-testing or `CDI.current().select()`
+- The `MockHttpServletResponse` of lutece-unit-testing does not record `sendError`: `getStatus( )` returns 0. To assert a 403 or a 429, wrap it in an `HttpServletResponseWrapper` that keeps the code passed to `sendError`
+- A check reached through a filter (authentication, token, access) is proved by a test that goes through the filter (`doFilter` with a mock request and chain) and asserts the refusal: a test that calls the service directly does not prove the request reaches it (core `AdminSessionCredentialsTest.testFilterRefusesTheSessionAfterAPasswordChange`)
 
 ## Escaping guard test and render test
 
@@ -165,3 +167,16 @@ against the changed core templates (`--core`).
 `LuteceTestCase` still runs, JUnit-3 style, every public method whose name starts with `test`. A JUnit 5
 `@ParameterizedTest` named `testSomething( String value )` is then also called without arguments and errors with
 "wrong number of arguments". Name parameterized tests without the `test` prefix (`rejectsBadInput( String value )`).
+
+`LuteceTestCase` extends JUnit 5 `Assertions` and adds the JUnit 3 order `assertNotNull( String message, Object o )`:
+`assertNotNull( strValue, "message" )` with a `String` value matches both and does not compile (ambiguous). Cast the
+value: `assertNotNull( (Object) strValue, "message" )`.
+
+A MicroProfile Config property read at each call (`SecurityUtil.getRealIp` and `lutece.security.trustedProxies`,
+`CryptoService`) is set in a test with `System.setProperty`, removed with `System.clearProperty` in a `finally` or
+`@AfterEach` so that it does not leak into the next test (core `CryptoServiceTest`).
+
+An `AdminUser` registered in a test without a row in `core_admin_user` is signed out by
+`AdminAuthenticationService.getRemoteUser` (authentication filter, `logoutUser`): insert the user, or read it with
+`getRegisteredUser` / `AdminUserService.getAdminUser`. To assert the mails a plugin sends, a `@TestAlternative`
+`IMailQueue` in its own `src/test` records them (pattern of the core `AlternativeMockMailQueue`).

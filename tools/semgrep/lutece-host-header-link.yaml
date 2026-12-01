@@ -5,8 +5,8 @@ rules:
     message: >-
       A link built from the request host reaches $SEND( ): when lutece.base.url is not set (commented out in the
       default config.properties), getBaseUrl( request ) reads the Host header, so a forged request sends the mail
-      with a link to another site (password reset, validation token). Build mail links from a configured URL
-      (lutece.prod.url, a plugin property).
+      with a link to another site (password reset, validation token). Build mail links with
+      AppPathService.getTrustedBaseUrl( request ) (null: no trusted URL, do not send) or a plugin property.
     metadata:
       category: security
       cwe: "CWE-640: Weak Password Recovery Mechanism for Forgotten Password"
