@@ -24,9 +24,10 @@ put() {
     printf '%s\n' "$3" > "$T/$1/$2"
 }
 
-# Runs verify-migration once on fixture $1 and keeps its report without colours.
+# Runs verify-migration once on fixture $1 and keeps its report without colours; the templates parse as lutece-core 8.1
+# reads them (HTML output format), the fixtures having no pom.xml to tell it.
 run() {
-    ( cd "$T/$1" && bash "$V" . 2>/dev/null ) | sed 's/\x1b\[[0-9;]*m//g' > "$T/$1.out"
+    ( cd "$T/$1" && LP_PARSE_HTML=1 bash "$V" . 2>/dev/null ) | sed 's/\x1b\[[0-9;]*m//g' > "$T/$1.out"
 }
 
 # Records a failure when check $2 does not answer status $3 on fixture $1.
@@ -120,13 +121,13 @@ printf '0\t%s\tV8FLOOR ok\n' "$T/jquery/pom.xml" > "$T/jquery/target/.v8-floor"
 run jquery
 
 project design-bad
-put design-bad "$A/tm08.html" "<#assign k = ( i == 1 && n!1 == 1 )?then( 'a', 'b' )>"
+put design-bad "$A/tm08.html" "<a href=\"jsp/admin/plugins/x/ManageX.jsp?q=\${q?url}\">x</a>"
 run design-bad
 
 project design-good
 put design-good webapp/WEB-INF/templates/admin/themes/tabler/aButton.ftl "<#macro aButton href='' title='' color='primary' deprecated...></#macro>"
-put design-good "$A/tm08.html" "<#assign k = ( i == 1 && (n!1) == 1 )?then( 'a', 'b' )>
-<a href=\"jsp/admin/plugins/x/ManageX.jsp?q=\${q?url}\">x</a>
+put design-good "$A/tm08.html" "<a href=\"jsp/admin/plugins/x/ManageX.jsp?q=\${q?url('UTF-8')}\">x</a>
+<#-- <a href=\"x?q=\${c?url}\">x</a> -->
 <@aButton href='jsp/admin/plugins/x/ManageX.jsp' title='#i18n{portal.util.labelCancel}' color='light' />"
 run design-good
 
@@ -165,7 +166,7 @@ expect good TM13 PASS
 expect jquery TM02 WARN
 names jquery TM02 "webapp/js/plugins/x/x.js"
 expect design-bad TM08 WARN
-names design-bad TM08 "tm08.html:1 TD65"
+names design-bad TM08 "tm08.html:1 TD66"
 expect design-good TM08 PASS
 
 [ "$fails" -eq 0 ] && { echo "PASS: TM02 to TM12 fire on their defect and stay silent on the v8 form"; exit 0; }

@@ -80,7 +80,7 @@ public List<MyItem> getData(@RequestParam("page") int nPage) {
 }
 ```
 
-Used for AJAX pagination with the `paginationAjax` macro — the macro is in core `webapp/WEB-INF/templates/admin/themes/tabler/components/pagination/paginationAdmin.ftl`. A read is a `@View`: the token filter checks only the `@Action` a request names. An `@Action` a script calls without the form token needs `securityTokenDisabled = true`, only when it changes nothing.
+Used for AJAX pagination with the `paginationAjax` macro — the macro is in core `webapp/WEB-INF/templates/admin/themes/tabler/components/pagination/paginationAdmin.ftl`, and fetches its URL by GET. A read fetched by GET is a `@View` with `@ResponseBody` (supported on views too): a GET `@Action` falls under `lutece.mvc.action.getPolicy` and is refused without a token (`rules/web-bean.md` § CSRF Policy). The core writes the body in UTF-8 and ends the response (`rules/jsp-admin.md`).
 
 ## 6. @RequestBody
 
@@ -102,8 +102,8 @@ Policy and mechanism: `rules/web-bean.md` § CSRF Policy. Migration steps for a 
 2. Remove `SecurityTokenService.MARK_TOKEN` puts, `getSecurityTokenService().getToken()/validate()`, `_securityTokenService` injection and `SecurityTokenService.getInstance()`.
 3. Make sure each form view and its action share the same constant value (`VIEW_CREATE = ACTION_CREATE = "createItem"`), or set `@View(securityTokenAction = ACTION_X)`.
 4. Confirm dialogs: `@View(value = VIEW_CONFIRM_REMOVE, securityTokenAction = ACTION_REMOVE)` redirecting to `AdminMessageService.getMessageUrl(..., TYPE_CONFIRMATION)`; the remove `@Action` needs nothing.
-5. `@Action(value = ACTION_X, securityTokenDisabled = true)` only on an action that changes nothing (an AJAX read), never on one that changes state. An action requested by GET follows `lutece.mvc.action.getPolicy` (`rules/web-bean.md`).
-6. Templates: remove `<input type="hidden" name="token" ...>`; the core injects `_csrftoken` into every `<form>`.
+5. `@Action(value = ACTION_X, securityTokenDisabled = true)` only on a POST action that cannot carry a form token (an external client, an import validated otherwise) or that changes nothing; never on an action a form of the plugin posts. A GET on an `@Action` follows `lutece.mvc.action.getPolicy` (`rules/web-bean.md`).
+6. Templates: remove `<input type="hidden" name="token" ...>`; the core injects `_csrftoken` into every `<form method="post">`: a form that posts an action declares `method="post"`.
 7. One screen, several forms posting different actions: the page carries the token of **one** name, its view's
    `securityTokenAction` or else the view name (`SecurityTokenHandler.handleToken`), and the filter checks a POST
    against the token name of the action it names (`SecurityTokenHandler.resolveTokenAction`). An action posted from a
@@ -223,67 +223,71 @@ What the port also fixes: the style column of `core_portlet` stops mattering, an
 longer need `PortletHome.getStylesList(...)`, which returns an empty list as soon as
 xmltransformer is absent.
 
-## 11. Portlet JspBean — the plugin carries its own CSRF token
+## 11. Portlet JspBean — CSRF token
 
-The automatic filter of §7 only sees MVC controllers. A `PortletJspBean` has no `@Controller`,
-no `@Action`, no `@View`. The common portlet form (`create_portlet.html`, `modify_portlet.html`)
-posts a `_csrftoken`, the model value `portlet_token` set by `getCreateTemplate` / `getModifyTemplate`,
-checked by `PortletJspBean.setPortletCommonData`. A plugin with its own portlet form (not the common
-template) posts that token as `_csrftoken` too. The token is bound to the template name: the bean still
-checks the page rights (`rules/web-bean.md`, Access).
+The automatic filter of §7 only sees MVC controllers; a `PortletJspBean` has no `@Controller`, no `@Action`, no `@View`.
 
-**The plugin's own token**, for its other mutations and its specific part. Its `create_specific` / `modify_specific` template is
-included *inside* the core form, and `getCreateTemplate( pageId, typeId, model )` /
-`getModifyTemplate( portlet, model )` take a model. Checked by `CS01`.
+**Creation and modification: the core checks the token** (`PortletJspBean`). `getCreateTemplate( pageId, typeId[, model] )`
+and `getModifyTemplate( portlet[, model] )` put `portlet_token` in the model, the core `create_portlet.html` /
+`modify_portlet.html` post it as `_csrftoken`, and `setPortletCommonData( request, portlet )` validates it and returns
+the URL of a STOP message when it is missing or invalid. The plugin's `doCreate` / `doModify` returns that URL
+(`if ( strErrorUrl != null ) return strErrorUrl;`) before writing anything. The `create_specific` / `modify_specific`
+template, included inside the core form, needs nothing. A portlet that renders its own form instead of
+`getCreateTemplate` / `getModifyTemplate` posts no such token: its creation and modification are refused.
+
+**Every other mutation carries its own token**: a row deletion, an order change, an action reached by a link or by a
+form of the specific part. `getModifyTemplate( portlet, model )` takes the model that carries it (CS01).
 
 ```java
-private static final String ACTION_CREATE_PORTLET = "myplugin.createPortlet";
-private static final String MESSAGE_INVALID_TOKEN = "myplugin.message.invalidToken";
+private static final String ACTION_REMOVE_ITEM = "myplugin.removePortletItem";
+private static final String MARK_TOKEN_REMOVE_ITEM = "token_remove_item";
 
-public String getCreate( HttpServletRequest request )
+public String getModify( HttpServletRequest request )
 {
-    model.put( SecurityTokenService.MARK_TOKEN, getSecurityTokenService( ).getToken( request, ACTION_CREATE_PORTLET ) );
+    Map<String, Object> model = new HashMap<>( );
+    model.put( MARK_TOKEN_REMOVE_ITEM, getSecurityTokenService( ).getToken( request, ACTION_REMOVE_ITEM ) );
     ...
+    return getModifyTemplate( portlet, model ).getHtml( );
 }
 
-public String doCreate( HttpServletRequest request )
+public String doRemoveItem( HttpServletRequest request )
 {
-    if ( !getSecurityTokenService( ).validate( request, ACTION_CREATE_PORTLET ) )
+    if ( !getSecurityTokenService( ).validate( request, ACTION_REMOVE_ITEM ) )
     {
-        return AdminMessageService.getMessageUrl( request, MESSAGE_INVALID_TOKEN, AdminMessage.TYPE_STOP );
+        return AdminMessageService.getMessageUrl( request, Messages.USER_ACCESS_DENIED, AdminMessage.TYPE_STOP );
     }
     ...
 }
 ```
 
 ```html
-<@input type='hidden' name='token' value='${token}' />
+<@input type='hidden' name='token' value='${token_remove_item}' />
 ```
 
-`getSecurityTokenService( )` is inherited from `AdminFeaturesPageJspBean`; never
-`SecurityTokenService.getInstance( )`. `doCreate` / `doModify` are abstract **without**
-`throws`, so report the refusal with an `AdminMessage`, not an `AccessDeniedException`.
+`getSecurityTokenService( )` is inherited from `AdminFeaturesPageJspBean`; never `SecurityTokenService.getInstance( )`.
+`doCreate` / `doModify` are abstract **without** `throws`, so a refusal is an `AdminMessage`, not an
+`AccessDeniedException`.
 
-Four traps:
+Traps:
 
-- **One action name per operation**, and the same one on both sides. A token is one-shot:
-  `validate` removes it from the session, so a page showing N rows needs N tokens for the same
-  action — that works, the session holds a set per action (at most
-  `lutece.security.token.maxPerAction`, 50).
-- **Every mutation, not only creation.** A row deletion reached by `<@aButton href='…Do…?id=1'>`
-  is a GET that writes: make it a POST form carrying its token as a hidden field, or a link to a
-  confirmation message whose form posts it (`rules/web-bean.md`, Delete from a list), with its
-  own `validate`; never a token in the URL. Give each its own mark (`token_order`,
-  `token_unselect`) so one template can carry several.
-- **A specific template that opens with `</form>`** (a v7 habit to nest its own forms) closes
-  the core form early: the hidden field must come *before* that tag, or it lands outside.
-- **The bench's own scenarios break.** Any scenario that drove a mutation by a forged URL now
-  gets refused, and one that only asserted "an error is shown" turns green for the wrong
-  reason. Rewrite them to submit the real form, which is the real user path anyway.
+- **One action name per operation**, and the same one on both sides. A token is one-shot: `validate` removes it from
+  the session, so a page showing N rows needs N tokens for the same action — that works, the session holds a set per
+  action. Give each operation its own mark (`token_order`, `token_unselect`) so one template can carry several.
+- **Every mutation, not only creation.** A row deletion reached by `<@aButton href='…Do…?id=1'>` is a GET that
+  writes: make it a POST form carrying its token as a hidden field, or a link to a confirmation message whose form
+  posts it (`rules/web-bean.md`, Delete from a list), with its own `validate`; never a token in the URL.
+- **A specific template that opens with `</form>`** (a v7 habit to nest its own forms) closes the core form early: a
+  hidden field of the plugin must come *before* that tag, or it lands outside.
+- **The bench's own scenarios break.** Any scenario that drove a mutation by a forged URL now gets refused, and one that
+  only asserted "an error is shown" turns green for the wrong reason. Rewrite them to submit the real form, which is
+  the real user path anyway.
 
-**An unknown portlet id.** Core `PortletHome.findByPrimaryKey` dereferences the row it loads, so a
-missing id throws a `NullPointerException` (a core defect: report it, do not patch the core). Check that the
-row exists through the plugin's own home or DAO before calling it, and answer by the return type:
+Core 8.0.2: the common portlet form carries no token; the plugin generates one for its creation and its modification in
+the `create_specific` / `modify_specific` template and validates it in `doCreate` / `doModify`, as above.
+
+**An unknown portlet id.** Core `PortletHome.findByPrimaryKey` returns null for an id `core_portlet` does not hold,
+and throws a `NullPointerException` when only the plugin's row is missing and its DAO returns null (`p.copy( … )`). Check
+the result, or that the row exists through the plugin's own home or DAO, and answer by the return type:
 `getModify` returns HTML that the JSP prints, so it returns an error fragment rendered from a template (an
 `AdminMessage` URL would show as text); `doModify` returns a URL, so it returns
 `AdminMessageService.getMessageUrl( … )`. `gru-plugin-appointment` `AbstractPortletJspBean` guards the same way.

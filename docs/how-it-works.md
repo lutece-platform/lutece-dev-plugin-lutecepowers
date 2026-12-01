@@ -135,7 +135,7 @@ Short constraints applied to files matching a glob. Source of truth: `rules/*.md
 | `dao-patterns` | `**/business/**/*.java` | Lutece 8 DAO/Home constraints: DAOUtil lifecycle, generated keys, SQL constants, Home facade, CDI lookup |
 | `dependency-convergence` | `pom.xml` | Lutece 8 dependency convergence: latest released global-pom 8.x as parent, Jakarta EE 10 pins, which test artifacts the parent manages, enforcer rules |
 | `dependency-references` | always | When a task involves a dependency (Lutece or external), ensure its source/docs are available for exploration |
-| `freemarker-escaping` | `**/templates/**`, `**/web/**/*.java` | Lutece 8 FreeMarker output escaping: always-on HTML auto-escaping, what to write per output context, HtmlMarkup, richText, safeUrl, cssUrl, macro params, JavaScript sinks, no escaping at input |
+| `freemarker-escaping` | `**/templates/**`, `**/web/**/*.java` | Lutece 8 FreeMarker escaping contract beyond the template rules tables: output contexts the tables do not list, escape hatches and the guard test, rich text, HTML from Java, params names, data-lutece actions, JavaScript sinks |
 | `java-conventions` | `**/*.java` | Lutece 8 global Java conventions: Jakarta EE, CDI, forbidden patterns |
 | `jsp-admin` | `**/*.jsp` | Lutece 8 JSP constraints: admin feature JSP boilerplate, bean naming, errorPage, no init() for MVC beans |
 | `messages-properties` | always | Lutece 8 i18n constraints: no prefix in .properties, prefix in Java/templates, key naming |

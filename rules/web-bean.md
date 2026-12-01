@@ -156,15 +156,14 @@ Set `securityTokenEnabled = true` on every `@Controller` (JspBean and XPage). A 
 
 What the core does (`SecurityTokenHandler`, `SecurityTokenFilterAdmin`, `SecurityTokenFilterSite`, `AppTemplateService`):
 - **Generation**: on each `@View` (and default view) a token is generated for the action named by `@View.securityTokenAction`, or by the view value when the attribute is empty. `getPage()`/`getXPage()` put it in the model under `_csrftoken` and `AppTemplateService` injects `<input type="hidden" name="_csrftoken">` into every `<form ... method="post">` of the rendered template. Templates need nothing but `method="post"` on a form that posts an action: a form without `method` is a GET form and gets no token (403 on submission).
-- **Validation**: the filter validates the token of every `@Action` of the controller. A missing or invalid token is answered 403 (page "Operation refused") with a WARN of the logger `lutece.security`.
-- **Action without POST**: an `@Action` requested by GET or HEAD follows `lutece.mvc.action.getPolicy` (`lutece.properties`): `log` by default (token checked, WARN naming the controller, the action and the referer), `refuse` answers 405. State-changing actions are POST forms.
+- **Validation**: the filter validates the token of every `@Action` of the controller, and of a GET/HEAD one as the policy below says. A missing or invalid token answers 403 (`sendError`), with a WARN of the logger `lutece.security` naming the action, the controller and the referer, and the page `skin/site/page_error403.html`.
 - **Confirm dialogs**: `@View( value = VIEW_CONFIRM_REMOVE, securityTokenAction = ACTION_REMOVE )` generates the token for the remove action; `AdminMessageService` / `SiteMessageService` confirmation pages pick it up from the session and post it with the confirmation form.
 - **Token key shared by a view and its actions**: each rendering of a `@View` issues one token, under its `securityTokenAction` (or the view name); a POSTed `@Action` consumes one valid `_csrftoken` under its own `securityTokenAction` (or the action name), several values posted, one is enough. A token is single use, and the core keeps at most `lutece.security.token.maxPerAction` (50) per key and session, the oldest dropped. An action posted from a list declares `@Action( value = ACTION_X, securityTokenAction = TOKEN_X )`, the key of the view; otherwise its token is refused with a 403 (plugin-genericattributes LUT-34845: the entry type list and its enable, move up and move down actions).
   - **One token per rendering** is enough when every submission leads to a new rendering (submit, action, redirect, view): every form of the page posts the same `_csrftoken`.
   - **One token per form** when several forms of one rendering can each be submitted without a new rendering (a results page, a new tab): the view calls `getSecurityTokenService( ).getToken( request, TOKEN_X )` once per form, puts each under its own model name, and each form posts its own as `_csrftoken` (module-mylutece-users `MyLuteceSearchUserJspBean`, import results). Each `getToken` call also writes its token into the MVC model as `_csrftoken` (`SecurityTokenService.fillSecurityToken`), overwriting the previous one: write in each form the token of its own model name, never rely on `_csrftoken` for the extra forms. Paginate beyond about 50 forms per key, or raise the property.
   - **A fresh token before each submission**, recommended for a page that posts by script (several forms, repeated submissions): a GET `@View` with `@ResponseBody` returns a token in its JSON body, the script fetches it with `cache: 'no-store'` just before each POST and sends it as `_csrftoken` (core `themes/admin/shared/js/editors/lutece-editor-upload.js`).
 - **Never a token in a URL**: no token in a link, in a GET form or in a redirect URL. The core writes the token into posted forms only (`SecurityTokenHandler`), so a GET search form stays clean.
-- **Opt-out per action**: `@Action( value = ACTION_X, securityTokenDisabled = true )` — only for actions that do not change state (AJAX reads). Never on an action that changes state.
+- **Opt-out per action**: `@Action( value = ACTION_X, securityTokenDisabled = true )` — only for actions that do not change state (AJAX reads, imports validated otherwise). Never on an action that changes state.
 - **In a controller with an `@Action` or a `@View`, only `@Action` methods are actions**: a helper named `do…` is not one and changes no token check (`SecurityTokenHandler.registerActions`). A controller without any `@Action` or `@View` has every `do…` method handled without token: give it `@Action`s. A test posts every action without a token and expects the refusal.
 - **The back office page preview checks the token of an XPage action** like `Portal.jsp`: an XPage form that posts its token on the front office works in the preview, no other path.
 - **An exclusion in `*.securityTokenFilterAdmin.exclude` is removed** once the form posts its token: a leftover exclusion leaves the action unchecked.
@@ -199,9 +198,13 @@ Never `?action=removeTask&id=3&token=…` in an `href` (the v7 pattern), never a
 
 **Blind spots of the automatic token**: write the controller around them and
 cover each one with a negative e2e scenario:
-- **An `@Action` reached by a link**: with `getPolicy=log` it runs when the link carries a valid token. Every
-  mutation stays a POST form (a link goes to a confirmation `@View`, never to the action); never add a method check
-  in the plugin, the policy is the core's.
+- **An `@Action` requested by GET or HEAD** (a link, an `<img>`, a GET fetch) follows `lutece.mvc.action.getPolicy`
+  (core `lutece.properties`, `SecurityTokenHandler`): `log` by default, the action runs only with a valid token, as a
+  POST, and a WARN of `lutece.security` names it; `token` the same without the WARN; `refuse` answers 405 with
+  `Allow: POST`; `allow` runs it unchecked. `lutece.mvc.action.getPolicy.allowed` lists `controller:action` entries
+  served as `allow`. A `@View` is never concerned. Every mutation stays a POST form (a link goes to a confirmation
+  `@View`, never to the action), with no method check in the plugin; the negative e2e scenario that forges the GET
+  without token expects the refusal (403, 405 under `refuse`).
 - **A `@View` never calls a `do*` `@Action` of its bean** (MV05): a view is a GET, the filter checks only the action
   the request names, so the write runs unvalidated, and a crawler or a link preview triggers it. A view with nothing
   to show (an entry type without creation screen, a workflow action without form) redirects to an
@@ -210,12 +213,6 @@ cover each one with a negative e2e scenario:
   (move, copy, enable per row) shares the token key of the view (`@Action.securityTokenAction`, above),
   routes them through one dispatching action posted with an operation field, or through confirmation views, each
   carrying its own token.
-- **The token is injected into every `<form>`, GET ones included** (pagination selects, search forms): it then lands
-  in URLs and access logs. Keep search and pagination forms out of pages that issue a mutation token, or render the
-  page without it (Never a token in a URL, above).
-- **A multipart form drops the query string**: the admin multipart handler builds the parameters from the body only,
-  so `action=`/`view=` must be hidden fields of the form, not in its `action` URL, and one token exists per view:
-  one form, one action; a secondary button goes through a confirmation view.
 
 Forbidden with `securityTokenEnabled = true`: `SecurityTokenService.MARK_TOKEN` in the model, `validate()`, `@Inject SecurityTokenService` in the bean, `getToken()` except for a shared token named by `@Action.securityTokenAction`. Keep them ONLY in non-MVC beans (no `@Controller`), where `getSecurityTokenService()` (inherited from `AdminFeaturesPageJspBean`) is the accessor.
 
@@ -247,24 +244,24 @@ is named `action_…` or `view_…` (MV09).
 Name the data for what it holds (`success_url`, `display_mode`). The same holds for a field a module adds to a form
 another plugin's controller receives (entry type, workflow task).
 
-## Request parameters arrive sanitized
+Core 8.0.2: an invalid token throws `AccessDeniedException` (back office: `AdminTokenAccessDeniedException`) instead of
+the 403, and a multipart request drops its query string (`action=` / `view=` go in hidden fields of the form).
 
-The core `SafeRequestFilter` (`/jsp/admin/*` and `/jsp/site/*`, `lutece.safe.request.*.sanitizeFilterMode=true` by
-default) passes every request parameter through `XSSSanitizerService.sanitize`, whose v8 implementation is
-`OwaspXSSSanitizer` (OWASP policy FORMATTING, LINKS, BLOCKS, IMAGES, STYLES, TABLES). What
-`request.getParameter( )` returns:
+## Request parameters arrive raw (lutece-core 8.1)
 
-- text characters as entities: `&` → `&amp;`, `=` → `&#61;`, `'` → `&#39;`, `"` → `&#34;`, `` ` `` → `&#96;`
-  (`@` and `+` kept);
-- allowed tags kept (`<b>`, `<a href>`, `<table>`…), other tags removed with their content (`<script>`), an unclosed
-  one closed (`a<b` → `a<b></b>`).
+lutece-core 8.1 no longer rewrites the request parameters: the sanitize mode of `SafeRequestFilter` is removed
+(`lutece.properties`, LUT-34109); only a rejection mode remains, off by default. `request.getParameter( )` returns
+the text as typed, and FreeMarker auto-escaping escapes it where a template prints it.
 
-Never escape a parameter again in Java (a v7 `replace( "&", "&amp;" )` or `StringEscapeUtils.escapeHtml*` encodes
-twice: `&amp;amp;` in the database, a broken link on screen) (WB11). The template escapes at output
-(`rules/freemarker-escaping.md`): a filtered parameter shown as is is encoded twice (`"` displays as `&#34;`), which
-is why the filter is removed together with always-on auto-escaping; validate each field instead. A field that must
-hold the raw text (a URL, a pattern, code) reads `StringEscapeUtils.unescapeHtml4( request.getParameter( … ) )`, as
-core `SecurityHeaderJspBean` does. A servlet or a REST resource is outside the filter and receives raw parameters.
+- Store the value as typed. Never escape it in Java before storing (`replace( "&", "&amp;" )`,
+  `StringEscapeUtils.escapeHtml*`, an own escaping helper, a multipart special case): the template escapes it a
+  second time and the page shows `L&amp;#39;idée` (WB11).
+- Rich text a user or an administrator typed (an editor, BBCode rendered to HTML) is stored as typed and printed
+  through `${richText(x)}` or `HtmlMarkup.ofSanitized( x )`, never `?no_esc`.
+- A project that stored escaped text before 8.1 (the core filter wrote `&#39;`, `&#34;`, `&#61;`, `&amp;`… into
+  every parameter of `/jsp/admin/*` and `/jsp/site/*`) decodes its plain text columns once, in an upgrade changeset,
+  as `update_db_lutece_core-8.0.2-8.1.0.sql` (rev3) does for the core: a `REPLACE` chain per column, `WHERE col LIKE
+  '%&%;%'`, columns holding HTML left out.
 
 ## Errors from a view
 
@@ -273,6 +270,12 @@ alert-message handler). From a `@View` the message is lost: the next page shows 
 (unknown or non-numeric id) answers an `AdminMessage` of type STOP (`redirect( request,
 AdminMessageService.getMessageUrl( request, key, AdminMessage.TYPE_STOP ) )`); an action that refuses its input
 uses `addError` + `redirectView` back to the form.
+
+A message whose button returns to the screen the user came from (core 8.1):
+`AdminMessageService.getMessageUrlReturningTo( request, key, args, type, strReturnUrl )`. The browser goes back in its
+history (what was typed is kept); with no previous page (a new tab) the button opens `strReturnUrl`. Build that URL
+on the server (`getViewFullUrl( VIEW_X )`, ids), never from a request parameter or the `Referer`: the button accepts
+any http(s) URL, so a URL read from the request is an open redirect.
 
 ## Uploads refused by the DOS guard
 
@@ -305,4 +308,4 @@ AdminUser( ), RIGHT_X )` (library-lutece-unit-testing) then `bean.init( request,
 
 ## Pagination (list views)
 
-Use `@Inject @Pager IPager` for CDI-managed pagination (recommended). The `@Pager` qualifier configures paginator name, list bookmark, default items per page, and base URL. Call `_pager.withListItem(list).populateModels(request, model, getLocale())`. For AJAX tables, add a `@ResponseBody` endpoint and use the `paginationAjax` macro. Full example: core `web/style/PortletTemplateJspBean.java`; `defaultItemsPerPage` names a property, not a number, declared in the plugin's properties (MV08: an undeclared key pages by 50 whatever is configured). `withListItem` and `withIdList` return the pager to its first page; a bean that keeps its own page index resets it when a filter changes, otherwise the filtered list opens on a page it no longer has.
+Use `@Inject @Pager IPager` for CDI-managed pagination (recommended). The `@Pager` qualifier configures paginator name, list bookmark, default items per page, and base URL. Call `_pager.withListItem(list).populateModels(request, model, getLocale())`. For AJAX tables, add a `@View` `@ResponseBody` endpoint (the macro fetches it by GET) and use the `paginationAjax` macro. Full example: core `web/style/PortletTemplateJspBean.java`; `defaultItemsPerPage` names a property, not a number, declared in the plugin's properties (MV08: an undeclared key pages by 50 whatever is configured). `withListItem` and `withIdList` return the pager to its first page; a bean that keeps its own page index resets it when a filter changes, otherwise the filtered list opens on a page it no longer has.

@@ -89,14 +89,15 @@ python3 ${LUTECEPOWERS_ROOT}/tools/autoescape/macro_defs.py --apply webapp/WEB-I
 - The GUARD lines and the event handlers written outside macro calls: `data-lutece-action`, `data-lutece-confirm`,
   `data-lutece-fallback-src` or a listener in the plugin's JS file (`rules/freemarker-escaping.md`, behaviour without
   JavaScript in the template).
-- The other codemods and checks of `tools/autoescape/` (each takes the templates directories; the codemods change
-  files only with `--apply`, and list what they leave for review; all but `js_contexts.py` take `--json` and
-  `--exclude GLOB`, and `scan.sh DIR` runs them as a report and sums the findings):
-  `js_strings.py` (values written in a JavaScript string get `?js_string?no_esc`), `i18n_in_scripts.py`
-  (`#i18n{…}` in a script becomes `${i18n('…')?js_string?no_esc}`), `entities_in_literals.py` (an entity in a string
-  literal of a FreeMarker tag becomes its character), `text_captures.py` (a text capture used as a string becomes a
-  string); checks only: `captures_used_as_strings.py`, `js_contexts.py`, `owasp_contexts.py` (URL, style and event
-  handler contexts that escaping alone does not cover).
+- The template findings that have one safe form are rewritten by
+  `python3 ${LUTECEPOWERS_ROOT}/tools/fix-template-escaping.py [--dry-run] .`: an entity in a string literal (TM18), an
+  `#i18n{…}` in a script (TM20), a capture read as a string that only computes text (TM16). It parses each file before
+  and after and keeps a file that would no longer parse; what it leaves is listed with its reason.
+- `tools/autoescape/js_strings.py --apply` gives `?js_string?no_esc` to the values written in a JavaScript string
+  (TD63); `js_contexts.py` and `owasp_contexts.py` list the URL, style and event handler contexts escaping alone does
+  not cover (`scan.sh DIR` runs `owasp_contexts.py` and `js_strings.py` as a report and sums the findings).
+- `bash ${LUTECEPOWERS_ROOT}/tools/lutece-check.sh` then reports what is left: TM14 to TM21, AE01, TD63
+  (`lutece-check.sh --explain CODE`).
 - Review `git diff`: the scripts read FreeMarker, not the intent of the call.
 
 ## 4. HTML built in Java

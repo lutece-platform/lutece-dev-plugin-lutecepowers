@@ -39,6 +39,7 @@ Use exclusively Bootstrap 5 utility classes and components. No custom CSS unless
 - **NEVER** use CDN links. All third-party JS/CSS must be downloaded and placed locally.
 - JS files go in `webapp/js/{pluginName}/`
 - CSS files go in `webapp/css/{pluginName}/`
+- The skin theme loads the Tabler icons from `themes/shared/css/vendor/tabler/`, not Bootstrap Icons (`bi bi-*`: use Tabler `ti ti-*`). It does not ship `js/plugins/asynchronousupload`, `js/plugins/forms` (Sortable) nor `js/plugins/genericattributes/modules/openstreetmap` (Leaflet) under `themes/skin/lutece/`. A plugin that needs one ships it in its own webapp or uses a core equivalent.
 
 ## Common Patterns
 
@@ -47,7 +48,7 @@ Use exclusively Bootstrap 5 utility classes and components. No custom CSS unless
 - A template reads only the keys its own model holds. A template rendered apart (a step, a fragment, each with its `Map`) does not see the model of the page around it: `<#if user??>` is then always false and the block never shows. Put the key in the model of the template that reads it.
 - A datastore key read with `#dskey{key}` exists on every site: inserted by the `init_core_*` script and by an upgrade script (`rules/sql-liquibase.md`). A missing key prints `DS Value Missing` (WARN `Datastore Key missing` in the log), in a `class` attribute as well.
 - i18n: `#i18n{prefix.key}` — reuse `portal.util.*` keys from `~/.lutece-references/lutece-core` when possible (see `rules/template-back-office.md` for the list of existing keys)
-- Forms: no `_csrftoken` hidden field, the core injects it into every `<form>` when the XPage `@Controller` has `securityTokenEnabled = true` (see `rules/web-bean.md`)
+- Forms: no `_csrftoken` hidden field, the core injects it into every `<form method="post">` when the XPage `@Controller` has `securityTokenEnabled = true` (see `rules/web-bean.md`)
 
 ## Forms and dialogs (blocking)
 
@@ -70,14 +71,56 @@ Use exclusively Bootstrap 5 utility classes and components. No custom CSS unless
 
 Never `<#if errors?size gt 0>` or `<#list errors as error>` without the `!` default.
 
-## Auto-escaping
+## Auto-escaping (always on)
 
-HTML auto-escaping is always on: write every value as `${x}`, never `?html`, `<#noautoesc>` or `<#outputformat>`.
-What to write in a URL, a script, a style or a macro `params`, and when `?no_esc` is allowed:
-`rules/freemarker-escaping.md`.
+Every template renders with the HTML output format and auto-escaping (`AbstractFreeMarkerTemplateService` of
+library-freemarker), whatever its extension: `.html`, `.ftl`, `.txt`, `.xml` (a text mail, a CSV) alike. Only `.js`,
+`.json` and `.css` templates get their own output format and escape their values themselves (`?js_string`,
+`?json_string`). A template whose output is not HTML starts with `<#ftl output_format="plainText">` (core
+`admin/user/export/export_csv.ftl`). `service.freemarker.templateAutoEscape=false` is ignored with an error in the log
+(`FreeMarkerTemplateService`). Back office and skin alike: `${x}` prints `x` escaped.
+
+| Goal | Do not write | Write |
+|---|---|---|
+| Attributes of a macro element | `params='data-x="1"'`, a captured block, a string variable (TM14: the rendering fails) | a map: `params={'data-x': '1', 'aria-label': label}` |
+| A class, a style, an event handler, a URL, an attribute the macro writes itself, on a macro element | `params={'class': …}`, `{'style': …}`, `{'onclick': …}`, `{'href'/'src'/'formaction': …}`, `{'id': …}` beside `id=` (TM15: refused) | `class=` of the macro; a theme class; the macro parameter; a raw element (`<span style="width:${w}%">`, `<button formaction="${url}">`), whose `${…}` is escaped |
+| A behaviour (`onclick`, `onchange`, `onerror`, `href="javascript:…"`) | an event handler attribute or a `javascript:` URL, in raw HTML or in `params` | `data-lutece-action`: `back`, `close`, `hide-parent`, `skip` on a link or a button, `submit` on a field (submits its form on change); `data-lutece-confirm="message"`; `data-lutece-fallback-src="url"` on an image (`themes/{admin,skin}/shared/js/util/lutece-actions.js`, loaded by both themes). Anything else: `addEventListener` in the page script |
+| A URL that comes from data (a site property, a stored link) | `href="${url}"`: escaping does not stop a `javascript:` URL (TM21) | `href="${safeUrl(url)}"` (relative, http, https, mailto, tel; `'#'` otherwise, or `safeUrl(url, fallback)`); in CSS `url('${cssUrl(url)}')` |
+| A conditional attribute | `cond?then('aria-current="true"', '')` | `cond?then({'aria-current': 'true'}, {})` |
+| HTML the application renders (a sub-template, a captcha, a list of rows) | `model.put( MARK_X, strHtml )` (AE01: shown as text); `<#noautoesc>` | `model.put( MARK_X, HtmlMarkup.of( strHtml ) )`, `HtmlMarkup.ofAll( list )`; in the template, `${x?no_esc}` (core `admin/features/assign_users_right.html`: `${attribute.getHtmlFormSearchAttribute( … )?no_esc}`) |
+| Rich text stored by a user or an admin (editor, BBCode rendered to HTML) | `${x?no_esc}` on a value nobody cleaned; `${page.htmlContent}` (TM19: the tags show as text) | `${richText(x!)}` (sanitized markup) in the template, or `HtmlMarkup.ofSanitized( x )` in Java |
+| Print markup a template captured | `${p?no_esc}` | `${p}`: a capture is markup already |
+| Read a captured block as text | `p?trim`, `p == ''`, `default_value=p` (TM16: fails) | `p?markup_string?trim`, `p?has_content`, or assign the string itself: `<#assign v = cond?then(a?c, '-1')>` |
+| Escape explicitly | `${x?html}`, `${x?esc}` (`?html` is a ParseException in the HTML output format) | `${x}` |
+| A value in JavaScript (string literal inside `<script>`) | `${x}` (HTML escaping is not JS escaping); `${x?js_string}` (HTML-escaped on top: the script reads `\&#39;`) | `${x?js_string?no_esc}`, inside a `<script>` only |
+| An i18n message inside `<script>` | `'#i18n{key}'` (TM20: replaced after the rendering, as is; an apostrophe of the translation ends the string) | `'${i18n('key')?js_string?no_esc}'`; `i18n('key', arg)` for a message with arguments |
+| A value in a `<textarea>` or an input being edited | `${x?no_esc}` | `${x}`: escaped is right there |
+| A special character in a string literal | `href='a?x=1&amp;y=2'`, `label='&#8722;'` (TM18: escaped once more, the page shows the entity) | the character itself: `href='a?x=1&y=2'`, `label='−'` |
+| A text turned to markup in Java (`HtmlMarkup.of`, `richText`) read by a string built-in | `x?contains('…')`, `x?replace(…)` (fails: markup) | `x?markup_string?contains('…')` |
+
+A refused attribute is left out with a warning in the log under `portal.template.params.strict=false` (the default of
+the core `config.properties`), and fails the rendering under `true`, the value the core gives its own tests
+(`%test.portal.template.params.strict=true`) and recommends for continuous integration. A page that looks right may
+have lost an attribute: read the log.
+
+A parameter of a project macro never takes the name of a macro its body calls (`icon=` beside `<@icon>`): inside the
+body the parameter hides the macro (TM17). A macro parameter is not the attribute it sounds like: read the macro
+(the `role` of `cForm` writes `aria-label`; a real `role` goes in `params={'role': 'search'}`). After a template change
+on a running bench, the template cache keeps the old version for `service.freemarker.templateUpdateDelay` seconds:
+check the rendered page, not the source.
+
+The rest of the escaping contract (where a value may be markup, rich text, sanitized HTML, message arguments, render
+tests): `rules/freemarker-escaping.md`.
 
 ## i18n resolution order
 
 **`#i18n{}`, the CSRF token and the datastore keys are resolved on the rendered output**, not during FreeMarker: `AppTemplateService` calls `I18nService.localize( template.getHtml( ), locale )`, then `SecurityTokenHandler.addSecurityToken( template.getHtml( ), model )`, then `DatastoreService.replaceKeys( template.getHtml( ) )`. Two consequences:
 - **A dynamic key works**: `#i18n{myplugin.label.${item.code}}` resolves, so N near-identical fields become one `<#list>` over a `<#assign>` descriptor sequence instead of N copied blocks. The core does exactly this in `commons_site.html` (`#i18n{${column.titleKey}}`).
 - **A template never writes `_csrftoken` itself**: the token is injected into the rendered `<form>`.
+
+## A project on core 8.0.2
+
+Auto-escaping is off by default and `htmlAttributes`, `HtmlMarkup`, `richText`, `safeUrl`, `cssUrl` and
+`data-lutece-action` do not exist: `params` is a string written as is (`params='data-x="1"'`) and `${x?url}` needs
+`${x?url('UTF-8')}`. `?no_esc` does not parse there: a value in JavaScript is `${x?js_string}`, an i18n message
+`${i18n('key')?js_string}`.

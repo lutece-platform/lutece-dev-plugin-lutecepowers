@@ -1,5 +1,5 @@
 ---
-description: "Lutece 8 FreeMarker output escaping: always-on HTML auto-escaping, what to write per output context, HtmlMarkup, richText, safeUrl, cssUrl, macro params, JavaScript sinks, no escaping at input"
+description: "Lutece 8 FreeMarker escaping contract beyond the template rules tables: output contexts the tables do not list, escape hatches and the guard test, rich text, HTML from Java, params names, data-lutece actions, JavaScript sinks"
 paths:
   - "**/templates/**"
   - "**/web/**/*.java"
@@ -10,15 +10,13 @@ paths:
 Applies to the Lutece 8 level lutecepowers supports (`tools/v8-floor.conf`): a lutece-core that ships always-on
 auto-escaping (LUT-33153).
 
+The goal-by-goal table of what to write (macro `params`, behaviours, URLs from data, HTML from Java, rich text,
+captures, JavaScript, i18n in scripts, entities in literals) and the checks that enforce it (TM14 to TM21, AE01) are in
+`rules/template-back-office.md` and `rules/template-front-office.md`, section Auto-escaping. This file holds the rest
+of the contract.
+
 ## Configuration
 
-- HTML auto-escaping is always on, in the front office and the back office. `AbstractFreeMarkerTemplateService`
-  (library-freemarker) sets the HTML output format with `ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY`; the core
-  `FreeMarkerTemplateService` ignores `service.freemarker.templateAutoEscape=false` and logs an ERROR. No property
-  brings the unescaped mode back.
-- Every `.html` and `.ftl` file, macro libraries included, is HTML. A `.js`, `.json` or `.css` template has the
-  JavaScript, JSON or CSS output format: nothing is HTML-escaped there, the template escapes its strings itself
-  (`'${x?js_string}'`, `"${x?json_string}"`) and `?no_esc` does not apply.
 - `url_escaping_charset` is UTF-8: `${x?url}` takes no argument.
 - The FreeMarker jar is 2.3.35 (library-freemarker 2.2), and so is the incompatible-improvements level:
   `AbstractFreeMarkerTemplateService` always builds its `Configuration` with `VERSION_2_3_35` (LUT-34849); the flag of
@@ -30,17 +28,11 @@ auto-escaping (LUT-33153).
 
 | Context | Write | Never |
 |---|---|---|
-| HTML text | `${x}` | `${x?html}` (does not parse), `${x?no_esc}` |
 | Attribute value | `title="${x}"`, always quoted | `title=${x}`: a space or `=` in the data adds an attribute |
 | URL parameter | `href="page.jsp?id=${x?url}"` | `${x}` alone in a query string |
-| Whole URL from data (`href`, `src`, `action`, `formaction`, `location`) | `href="${safeUrl(x)}"` | `${x}`: `javascript:` survives HTML escaping |
 | CSS `url()` | `style="background-image:url('${cssUrl(x)}')"` | any other data in `style` or `<style>`: use a class |
-| JavaScript string inside `<script>` | `'${x?js_string?no_esc}'`, `"${x?json_string?no_esc}"` | `${x}`, `${x?js_string}` (the entities stay literal in a script) |
 | Number in a script or an attribute | `${n?c}`; `${n?number?c}` when the value may be a string (a request parameter, a `List<String>` from Java) | `${n}`: the decimal separator follows the locale; `${s?c}` on a string writes a quoted `"0"` |
 | JSON for a script | a JSON endpoint, or `data-x="${json}"` read with `JSON.parse( el.dataset.x )` | a JSON string written in `<script>` with `?no_esc` |
-| Behaviour on an element | `data-lutece-action`, or a listener in the plugin's JS file | `onclick="…"`, `href="javascript:…"` |
-| Rich text entered by a user | `${richText(x)}`: sanitized at render time | `${x?no_esc}` |
-| HTML built by the application in Java | a `HtmlMarkup` model value, written `${x}` | a `String` holding HTML (it prints as text) |
 | HTML comment, `<style>` body, tag or attribute name | no data | |
 
 `safeUrl( url, fallback='#' )` keeps a relative URL and the `http`, `https`, `mailto` and `tel` schemes, ignoring white
@@ -54,10 +46,8 @@ A default before a built-in takes parentheses: in `${x!'true'?c}` the `?c` appli
 string (`&quot;true&quot;` in a script). Write `${(x!true)?c}`, or a function returning a JavaScript boolean when the
 value may be a boolean or a string (core `paginationJsFlag`, `paginationAdmin.ftl`).
 
-`#dskey{key}` and `#i18n{key}` are replaced after the rendering (`AppTemplateService`), unescaped: in an attribute
-write `${dskey('key')}` or `${i18n('key')}`, escaped like any value; in a script string,
-`'${dskey('key')?js_string?no_esc}'` or `'${i18n('key')?js_string?no_esc}'` (an apostrophe of a `#i18n{key}` message
-ends the string).
+`#dskey{key}` is replaced after the rendering (`AppTemplateService`), unescaped, like `#i18n{key}`: in an attribute
+write `${dskey('key')}`, in a script string `'${dskey('key')?js_string?no_esc}'`.
 
 ## Escape hatches
 
@@ -128,21 +118,15 @@ ends the string).
 The macros write their attributes with the core function `htmlAttributes( macroAttributes, params )`
 (`fr.paris.lutece.portal.service.template.HtmlAttributesMethod`).
 
-- `params` is a map: `params={ "aria-label": label, "data-id": item.id }`. A string or a markup `params` is a render
-  error; an empty string writes nothing. `attrs` is not used: everything goes in `params`.
 - Names are literals of the template, never data. Accepted: `aria-*`, `data-*` except `data-bs-sanitize` and
-  `data-bs-allow-list`, and the HTML names of `NAMES_ALLOWED` in `HtmlAttributesMethod`. Event handlers, URL
-  attributes (`href`, `src`, `action`, `formaction`…), `style` and `class` are not in it: a class goes to the class
-  parameter of the macro (`class`, `classExtra`, `labelClass`…), never in `params`.
+  `data-bs-allow-list`, and the HTML names of `NAMES_ALLOWED` in `HtmlAttributesMethod`. `attrs` is not used:
+  everything goes in `params`.
 - A name the macro writes itself is refused: use the macro parameter (`title`, `name`, `href`, `action`…), with
   `safeUrl()` for a URL from data; a class for the look, `cssUrl()` in a dedicated parameter for a dynamic image.
 - Every value is escaped, markup included. `true` writes the attribute alone, `false` writes nothing.
 - A markup value (a capture, `richText()`, `HtmlMarkup`) gives its text to the attribute, not its HTML. Rich content
   goes in the body of an element, never in an attribute read as HTML (`data-bs-content` or `data-bs-title` with
   `data-bs-html`).
-- A refused name: with `portal.template.params.strict=false` (production default, `config.properties`) the attribute
-  is left out and a WARN names it and the template, never the value; with `true` (the `%test` profile) the rendering
-  fails.
 - An argument the macro does not declare (`labelKey` on `@input`, `params` on `@code`) is taken by its
   `deprecated...` parameter: nothing is written but an HTML comment `wrong or deprecated argument(s)`. Check the
   `<#macro>` header.
@@ -177,9 +161,6 @@ Any other behaviour is a listener (`addEventListener`) in the plugin's JS file.
 
 ## Input: never escape at the entry
 
-- Escaping happens once, at output. Never escape a value in Java or on input (`StringEscapeUtils.escapeHtml4`,
-  `replace( "<", "&lt;" )`, WB11): auto-escaping encodes it again and the page shows `&lt;` instead of `<`.
-- The request filter `SafeRequestFilter` (`lutece.safe.request.*.sanitizeFilterMode`) encodes parameters on input;
-  with auto-escaping it double-encodes (a `"` typed in a form displays as `&#34;`). It is removed together with
-  always-on auto-escaping: read the raw parameter.
-- Validate each field instead (length, pattern, allowed values) and refuse what does not fit.
+Escaping happens once, at output; request parameters arrive raw and are stored as typed (`rules/web-bean.md`,
+Request parameters arrive raw). Validate each field instead (length, pattern, allowed values) and refuse what does
+not fit.

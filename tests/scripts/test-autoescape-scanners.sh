@@ -26,17 +26,13 @@ expect "owasp-contexts on pos" "css dom-sink no-esc url-start" "$(codes owasp-co
 expect "owasp-contexts reads a data-* value into innerHTML in a .js file" 1 \
     "$(python3 -c "import json; print(sum(1 for s in json.load(open('pos.json')) for f in s['findings'] if f['path'].endswith('.js')))")"
 expect "js-strings on pos" "js-string" "$(codes js-strings)"
-expect "i18n-in-scripts on pos" "i18n-script" "$(codes i18n-in-scripts)"
-expect "entities-in-literals on pos" "entity-literal" "$(codes entities-in-literals)"
-expect "captures-used-as-strings on pos" "capture-string" "$(codes captures-used-as-strings)"
-expect "text-captures on pos" "text-capture" "$(codes text-captures)"
 out=$(bash "$A/scan.sh" neg)
 expect "scan.sh exits 0 without finding" 0 "$?"
 expect "nothing on neg (safeUrl, cssUrl, richText, textContent)" "SCAN total findings=0" "$(echo "$out" | tail -1)"
 expect "FILE:LINE CODE message" "pos/js_strings.html:1 js-string" \
     "$(bash "$A/scan.sh" pos | grep -o '^pos/js_strings.html:[0-9]* [a-z-]*')"
 expect "a report run writes nothing" 0 "$(diff -r pos "$F/pos" >/dev/null; echo $?)"
-for s in js_strings i18n_in_scripts entities_in_literals text_captures; do
+for s in js_strings; do
     python3 "$A/$s.py" --apply pos >/dev/null
     expect "$s --apply then nothing left" "findings=0" "$(python3 "$A/$s.py" pos | grep -o 'findings=[0-9]*')"
 done

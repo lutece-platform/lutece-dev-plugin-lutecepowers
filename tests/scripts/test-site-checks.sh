@@ -253,6 +253,15 @@ jar(w4 / "WEB-INF/lib/mariadb-java-client-3.5.1.jar", {"org/mariadb/jdbc/Driver.
 rc, out = run("check", s3, "--war", w4, "--bom", BOM, "--m2", ROOT / "m2")
 expect("a Liberty variable named like a key of the site is reported (SI31)", "WARN [SI31]" in out and "a.base" in out, out)
 expect("a driver fileset matching no jar of the war is reported (SI25)", "FAIL [SI25]" in out and "mysql-connector" in out, out)
+expect("a server.xml without mpTelemetry is reported (SI33)", "WARN [SI33]" in out and "mpTelemetry-2.0" in out, out)
+s5 = site("s5", files={"src/main/liberty/config/server.xml": '<server><featureManager><feature>mpTelemetry-2.0</feature></featureManager>'
+                       '<mpTelemetry source="message, trace, ffdc"/></server>'})
+rc, out = run("check", s5, "--bom", BOM, "--m2", ROOT / "m2")
+expect("a server.xml exporting logs, traces and FFDC through mpTelemetry passes (SI33)", "SI33" not in out, out)
+s6 = site("s6", files={"src/main/liberty/config/server.xml": '<server><featureManager><feature>mpTelemetry-2.0</feature></featureManager>'
+                       '<mpTelemetry source="trace"/></server>'})
+rc, out = run("check", s6, "--bom", BOM, "--m2", ROOT / "m2")
+expect("an mpTelemetry source without message is reported (SI33)", "WARN [SI33]" in out and "message, trace, ffdc" in out, out)
 rc, out = run("plugins-dat", w4)
 expect("plugins-dat writes the descriptor names and their pools", out.split() == ["core_extensions.installed=1", "forms.installed=1", "forms.pool=portal"], out)
 dump, envf = ROOT / "dump.txt", ROOT / "env.txt"
@@ -477,9 +486,10 @@ MEMBER = """hazelcast:
 CLIENT = "hazelcast-client:\n  cluster-name: s\n  network:\n    cluster-members:\n      - 127.0.0.1:5701\n  near-cache:\n    x: {}\n"
 QUARTZ = "<dependency><groupId>fr.paris.lutece.plugins</groupId><artifactId>plugin-quartz-scheduler</artifactId><type>lutece-plugin</type></dependency>\n"
 HZ = "<dependency><groupId>com.hazelcast</groupId><artifactId>hazelcast</artifactId><version>5.7.2</version></dependency>\n"
+HZ_CACHE = "<dependency><groupId>fr.paris.lutece.plugins</groupId><artifactId>library-cache-hazelcast</artifactId><type>jar</type></dependency>\n"
 cw = war("cluster-war", extra={"WEB-INF/conf/core.xml": "<core><daemons><daemon><daemon-id>mailSender</daemon-id></daemon><daemon><daemon-id>indexer</daemon-id></daemon></daemons></core>",
                                 "WEB-INF/plugins/workflow.xml": "<plug-in><name>workflow</name><daemons><daemon><daemon-id>automaticActionDaemon</daemon-id></daemon></daemons></plug-in>"})
-good = site("cluster-good", pom_extra=QUARTZ + HZ, files={
+good = site("cluster-good", pom_extra=QUARTZ + HZ + HZ_CACHE, files={
     "src/main/liberty/config/cluster.xml": CLUSTER_XML, "src/main/liberty/config/server.xml": SERVER_XML,
     "src/main/liberty/config/hazelcast-config-api-mode.yaml": MEMBER, "src/main/liberty/config/hazelcast-client-config-api-mode.yaml": CLIENT,
     "src/main/liberty/config/jvm.options": "-Dhazelcast.jcache.provider.type=member\n-Dhz.service-name=s-hazelcast\n--add-opens=java.base/java.lang=ALL-UNNAMED\n",
@@ -510,7 +520,8 @@ for code, what in (("FAIL [SI61] httpSessionCache: the session library", "a sess
                    ("FAIL [SI64]", "no member provider type"), ("WARN [SI65] server.xml: persistTimeout", "the default persistTimeout"),
                    ("WARN [SI65] server.xml: no <remoteIp/>", "no remoteIp"), ("FAIL [SI66] pom.xml: no plugin-quartz-scheduler", "no Quartz plugin"),
                    ("WARN [SI67] server.xml: cluster.xml is not included", "cluster.xml not included by variable"),
-                   ("WARN [SI67] Dockerfile", "a Dockerfile without configure.sh"), ("WARN [SI68]", "Forms without lock lease"),
+                   ("WARN [SI67] Dockerfile", "a Dockerfile without configure.sh"),
+                   ("WARN [SI67] pom.xml: no fr.paris.lutece.plugins:library-cache-hazelcast", "Hazelcast without library-cache-hazelcast"), ("WARN [SI68]", "Forms without lock lease"),
                    ("WARN [SI70] liveness on /health/ready", "a liveness on the database"), ("WARN [SI70] no preStop", "no preStop"),
                    ("WARN [SI71]", "no discovery Role"), ("FAIL [SI72] ingress affinity cookie named JSESSIONID", "the JSESSIONID cookie"),
                    ("FAIL [SI72] proxy-next-upstream replays", "non_idempotent replay")):

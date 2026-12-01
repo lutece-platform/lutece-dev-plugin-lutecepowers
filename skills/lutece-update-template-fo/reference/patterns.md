@@ -108,7 +108,7 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
 - `progressId`: ID of the bar (used by JS for DOM manipulation)
 - `color`: Bootstrap color (`'primary'`, `'danger'`, `'warning'`, etc.)
 - `value`: initial value (0 by default)
-- Not for password strength any more: `cInputPassword passwordMeter=true` carries its own
+- Not for password strength: `cInputPassword passwordMeter=true` carries its own
 
 ### cBtn - Buttons
 - The class is prefixed automatically with `btn btn-`: `class='primary'` → `class="btn btn-primary"`
@@ -178,16 +178,15 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
 - **`min`** and **`max`**: native parameters for `type='number'` — do not put them in `params`
   ```freemarker
   <#-- INCORRECT -->
-  <@cInput type='number' params='min="1" max="${nbplaces}"' />
+  <@cInput type='number' params={'min': '1', 'max': nbplaces} />
 
   <#-- CORRECT -->
   <@cInput type='number' min=1 max=nbplaces />
   ```
-- Other attributes not covered go in the `params` map; an event handler (`onkeypress`) never does
+- Other attributes not covered go in the `params` map; an event handler goes in the page script (`addEventListener`), never in `params`
 
 ### cInput - Extra HTML attributes
-- `params` is a map of the attributes the macro parameters do not cover: `params={ "inputmode": "numeric" }`
-- No `on*`, `style` or URL attribute in `params` (`rules/freemarker-escaping.md`): attach a handler with `addEventListener` in the plugin's JS file
+- Use `params` (a map) for attributes not covered by the macro parameters: `params={'inputmode': 'numeric'}`. An event handler is refused (TM15): add the listener in the page script, `el.addEventListener( 'keypress', fn )`.
 - Dynamic validation classes: **always include `form-control`**: `class='form-control ${classPassword!}'`
 
 ### Macro parameters - Complex dynamic values
@@ -209,13 +208,13 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
   <#else>
       <#assign btnTitle = btnTitle + '#i18n{label.never}'>
   </#if>
-  <@cBtn params={ "title": btnTitle } ... />
+  <@cBtn params={'title': btnTitle} ... />
   ```
 - Never build the attribute itself as a string (`params='title="${btnTitle}"'`): an interpolation in a string literal is not escaped
 
 ### cImg - Images
 - `class='img-fluid'` is applied by default, no need to specify it
-- Extra HTML attributes via the `params` map: `params={ "width": "72" }`
+- Extra HTML attributes via `params`: `params={'width': '72'}`
 
 ### chList / chItem - Styled lists
 - For Bootstrap lists: `<@chList class='list-group'>` + `<@chItem class='list-group-item'>`
@@ -224,16 +223,13 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
 ### cCheckbox - Checkboxes
 - Main params: `name` (required), `label` (required), `value`, `id`, `checked` (boolean), `inline` (boolean), `required` (boolean), `disabled` (boolean), `params`
 - `label` is **required**: if the field has no visible title, keep the real text and hide it with `labelClass='visually-hidden'` (`cFormCheck.ftl` handles that class), never `label='&nbsp;'`
-- **No `title` parameter**: pass the title in `params`: `params={ "title": "my tooltip" }`
+- **No `title` parameter**: pass the title in `params`: `params={'title': 'my tooltip'}`
 - **Pre-build dynamic values** with `<#assign>` before calling the macro:
   ```freemarker
   <#assign isChecked = false>
   <#if someCondition><#assign isChecked = true></#if>
-  <#assign cbParams = {}>
-  <#if field.comment?has_content>
-      <#assign cbParams = { "title": field.comment }>
-  </#if>
-  <#assign cbLabelClass><#if field.noDisplayTitle>visually-hidden</#if></#assign>
+  <#assign cbParams = field.comment?has_content?then({'title': field.comment}, {})>
+  <#assign cbLabelClass = field.noDisplayTitle?then('visually-hidden', '')>
   <@cCheckbox name='myField' id='myField_${field.id}' value='${field.id}' checked=isChecked label=field.title labelClass=cbLabelClass params=cbParams inline=isInline />
   ```
 - For checkboxes grouped in a vertical list, do not wrap them in a `<@cBlock class='checkbox'>` — the macro handles its own container
@@ -376,7 +372,8 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
 - `type` selects the tag (`span` default, `em`, `strong`, `small`, `time`, `i`…); extra attributes go in `params`
 - FreeMarker accepts `<@cInline ... />` for an empty element, no closing tag required:
   ```freemarker
-  <@cInline class='bl-marker' params={ "data-id": "1" } />
+  <@cInline class='bl-marker' params={'data-id': '1'} />
+  <@cInline type='time' params={'datetime': updateDateIso}>${blog.updateDate?string('d MMMM yyyy')}</@cInline>
   ```
 - `datetime` is not an allowed `params` name: write the element, `<time datetime="${updateDateIso}">${blog.updateDate?string('d MMMM yyyy')}</time>`
 

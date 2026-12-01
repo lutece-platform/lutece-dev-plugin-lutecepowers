@@ -28,6 +28,8 @@ python3 ${LUTECEPOWERS_ROOT}/tools/autoescape/params_codemod.py --dry-run --chec
 - `params_codemod.py --check-guards` reports the macro `params`: strings and captures still to convert, refused names
   (`on*`, URL attributes, `style`, dynamic names), and the GUARD lines (event handlers, `javascript:` URLs) the guard
   test refuses. `<templates>` is the core templates directory, as in the `lutece-update-autoescape` skill.
+- The auto-escaping checks of the template rules (TM14 to TM21, AE01) run in `lutece-check.sh`, not here: an entity
+  in a literal, an `#i18n{}` in a script, a capture read as a string, a URL from data printed raw.
 - A template that does not parse is reported by `lutece-check.sh` (TM09), not here: fix the parse first.
 
 ## 2. Read each finding by context

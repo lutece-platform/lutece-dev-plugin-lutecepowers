@@ -1,7 +1,7 @@
 {
   "$schema": "https://code.claude.com/schemas/marketplace.json",
-  "name": "lutece-plugins",
-  "description": "Marketplace for Lutece coding-agent plugins",
+  "name": "lutece-plugins-early",
+  "description": "Early access to the Lutece coding-agent plugins",
   "owner": {
     "name": "Lutece",
     "url": "https://github.com/lutece-platform"

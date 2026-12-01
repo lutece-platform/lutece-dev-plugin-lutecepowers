@@ -7,7 +7,7 @@ set -uo pipefail
 . "$(dirname "$0")/../python.sh"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-SCANNERS=(owasp_contexts js_strings i18n_in_scripts entities_in_literals captures_used_as_strings text_captures)
+SCANNERS=(owasp_contexts js_strings)
 
 # Prints the usage on stderr and exits 2.
 usage() {
