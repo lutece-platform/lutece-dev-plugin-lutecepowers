@@ -88,6 +88,10 @@ an open range whose lower bound is the line the core declares (`[1.0.1-beta-01,)
 `1.0.1-SNAPSHOT`), or no version when the BOM or the core provides it. A fixed older version makes every project that
 depends on both fail the dependency convergence rule (library-httpaccess LUT-34871, plugin-rest LUT-34862).
 
+Open ranges belong to plugins, modules and libraries, where the BOM decides the resolved version: never flag or pin
+them there. lutece-core and the BOM (`lutece-platform`) declare fixed versions, never a range, and each version they
+name is published: a range or an unpublished version there breaks the build of the BOM and of the starters.
+
 ## Diagnosing
 
 ```bash
