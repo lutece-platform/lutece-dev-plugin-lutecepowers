@@ -419,13 +419,13 @@ def params_string(text, skin):
 
 def entity_literals(text):
     """(start, end) of each string literal, quotes included, of a directive, a macro call or an interpolation holding
-    an HTML entity; markup fragments (a tag, attributes written as text) and the arguments of a search built-in
-    (?replace('&nbsp;', '')) aside."""
+    an HTML entity; markup fragments (a tag, attributes written as text), a literal printed raw (?no_esc) and the
+    arguments of a search built-in (?replace('&nbsp;', '')) aside."""
     for tag in TAG.finditer(text):
         body = tag.group(0)
         for lit in LITERAL.finditer(body):
             value = lit.group(0)[1:-1]
-            if not ENTITY.search(value) or MARKUP.search(value):
+            if not ENTITY.search(value) or MARKUP.search(value) or re.match(r"\s*\?no_esc\b", body[lit.end():]):
                 continue
             call = OPEN_CALL.search(body, 0, lit.start())
             if call and call.group(1) in SEARCH_BUILTINS:

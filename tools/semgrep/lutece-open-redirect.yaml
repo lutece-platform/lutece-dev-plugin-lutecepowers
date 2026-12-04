@@ -1,0 +1,89 @@
+rules:
+  - id: lutece-open-redirect
+    languages: [java]
+    severity: MEDIUM
+    message: >-
+      A URL from the request, or a URL parameter of this method, reaches a redirect or the return link of a message
+      without a whitelist check: a crafted link sends the user to another site (phishing) or runs a javascript: URL.
+      Check it first with SecurityUtil.isInternalRedirectUrlSafe( url, request ) or a whitelist method of the plugin,
+      or redirect to a view, never to the given URL.
+    metadata:
+      category: security
+      cwe: "CWE-601: URL Redirection to Untrusted Site ('Open Redirect')"
+      confidence: MEDIUM
+      references:
+        - https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: ($REQ).getParameter(...)
+          - pattern: ($REQ).getParameterValues(...)
+          - pattern: ($REQ).getHeader(...)
+      - patterns:
+          - pattern-inside: |
+              $RET $METHOD(..., @$ANNOT(...) $TYPE $P, ...) { ... }
+          - pattern: $P
+          - metavariable-regex:
+              metavariable: $ANNOT
+              regex: ^(QueryParam|PathParam|FormParam|HeaderParam|CookieParam)$
+      - patterns:
+          - pattern: |
+              $RET $METHOD(..., String $P, ...) { ... }
+          - focus-metavariable: $P
+          - metavariable-regex:
+              metavariable: $P
+              regex: (?i)^str\w*(url|redirect)\w*$
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  if (<... $CLASS.$CHECK($URL, ...) ...>) { ... }
+                  ...
+              - pattern-inside: |
+                  if (<... $CHECK($URL, ...) ...>) { ... }
+                  ...
+          - pattern: $URL
+          - metavariable-regex:
+              metavariable: $CHECK
+              regex: ^is\w*(Safe|Allowed|Internal|Site|Valid|Trusted)\w*$
+      - patterns:
+          - pattern: $PREFIX + $X
+          - metavariable-regex:
+              metavariable: $PREFIX
+              regex: ^("[^"]*\?|"/?[\w.-]+/|AppPathService\.getBaseUrl\(|([A-Z]\w*\.)?[A-Z0-9_]*(JSP|URL|PATH)[A-Z0-9_]*\b)
+      - patterns:
+          - pattern-either:
+              - pattern: $CLASS.$SAFE(...)
+              - pattern: $SAFE(...)
+          - metavariable-regex:
+              metavariable: $SAFE
+              regex: ^get\w*(Safe|Allowed|Valid|Trusted|Internal)\w*Url$
+      - patterns:
+          - pattern: $NUMBER.$PARSE(...)
+          - metavariable-regex:
+              metavariable: $NUMBER
+              regex: ^(Integer|Long|Short|Double|Boolean|NumberUtils|BooleanUtils)$
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: ($RESP).sendRedirect($URL)
+              - pattern: redirect($REQ, $URL)
+              - pattern: ($RESP).setHeader("Location", $URL)
+              - pattern: SiteMessageService.setMessage($R, $K, $A, $URL)
+              - pattern: SiteMessageService.setMessage($R, $K, $A, $URL, $B)
+              - pattern: SiteMessageService.setMessage($R, $K, $A, $URL, $B, $C)
+              - pattern: SiteMessageService.setMessage($R, $K, $A, $B, $URL, $C)
+              - pattern: SiteMessageService.setMessage($R, $K, $A, $T, $URL, $TARGET, $N, ...)
+              - pattern: SiteMessageService.setMessage($R, $K, $A, $T, $U, $TARGET, $N, $P, $URL)
+              - pattern: AdminMessageService.getMessageUrl($R, $K, $A, $URL, $C)
+              - pattern: AdminMessageService.getMessageUrl($R, $K, $A, $T, $URL, $TARGET, $N, ...)
+              - pattern: AdminMessageService.getMessageUrl($R, $K, $A, $T, $U, $TARGET, $N, $P, $URL)
+          - focus-metavariable: $URL
+      - patterns:
+          - pattern-either:
+              - pattern: AdminMessageService.getMessageUrl($R, $K, $URL, $B)
+              - pattern: AdminMessageService.getMessageUrl($R, $K, $URL, $B, $C)
+          - pattern-not: AdminMessageService.getMessageUrl($R, $K, new Object[] {...}, ...)
+          - pattern-not: AdminMessageService.getMessageUrl($R, $K, (Object[] $ARGS), ...)
+          - pattern-not: AdminMessageService.getMessageUrl($R, $K, (String[] $ARGS), ...)
+          - focus-metavariable: $URL

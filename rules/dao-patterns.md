@@ -17,6 +17,16 @@ paths:
 - The getter and setter match the column type of the create script: `getInt`/`setInt` on a `varchar` column throws `cannot be decoded as Integer` on a non-numeric value (MariaDB driver) and casts every row on a bound number (no index). A v7 id column declared as text is changed with an upgrade script, never in the create script alone (DA03).
 - `executeUpdate()` for INSERT/UPDATE/DELETE, `executeQuery()` for SELECT
 - `daoUtil.next()` with `if` for single row, `while` for collections
+- Every column of a SELECT is read into the object, or removed from the SELECT. A column selected and never set leaves the field at its default, and every check that reads it (a workgroup, a status, a level) decides on that default for the objects this query loads, while another query of the same DAO loads them right
+- A DAO queries the tables of its own plugin only. What the core or another plugin stores is read through its API (`AdminWorkgroupService`, `RBACService`, the other plugin's Home or service), and the values go into the query as parameters
+
+## Portable SQL
+
+Every query runs on HSQLDB, MariaDB, MySQL and PostgreSQL: no backslash in a literal, no `ON DUPLICATE KEY`, no
+backticks, no engine-specific type or function. A `LIKE` on a value escapes with `!` (`LIKE ? ESCAPE '!'`, after
+`replace( "!", "!!" )`, then `%` and `_`, core `DataEntityDAO`): `ESCAPE '\'` does not parse on MariaDB and MySQL in
+their default `sql_mode`. Green HSQLDB unit tests prove nothing for the other engines: validate on HSQLDB and on the
+engine of the target environment, ideally on all four (`sql-liquibase.md`).
 
 ## Home — Static Facade
 
@@ -47,6 +57,11 @@ A hand-made singleton still works: HM02 asks for the CDI form.
 ## Interface
 
 Every DAO has an `IEntityDAO` interface with `insert`, `load`, `store`, `delete`, `selectAll` and its custom finders. All methods take `Plugin plugin` as last parameter. A `ReferenceList selectXxxReferenceList` exists only when a dropdown needs it.
+
+## Sort from a request parameter
+
+An `ORDER BY` built from a request parameter maps the parameter to a column through a fixed list in the DAO, and
+ignores any other name; the controller passes the parameter as it came (plugin-forms `FormDAO`, `FormListSortTest`).
 
 ## Return Types
 

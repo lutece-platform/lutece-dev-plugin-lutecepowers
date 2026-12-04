@@ -80,6 +80,19 @@ Fix it in this order:
 
 Do NOT widen `excludedScopes` to silence a failure. That is the check, not the noise.
 
+A change of lutece-core that moves a library version (e.g. `library-core-utils` to 1.0.1-SNAPSHOT) moves `lutece-bom`
+in the same push: the root `pom.xml` of `lutece-platform/lutece-platform` holds it as the property
+`lutece.<artifactId>.version`. Otherwise `requireUpperBoundDeps` fails on every site built on the core `develop`.
+
+A library or plugin never pins a library the core manages (`library-core-utils`, ...) to a fixed version: it declares
+an open range whose lower bound is the line the core declares (`[1.0.1-beta-01,)` when the core holds
+`1.0.1-SNAPSHOT`), or no version when the BOM or the core provides it. A fixed older version makes every project that
+depends on both fail the dependency convergence rule (library-httpaccess LUT-34871, plugin-rest LUT-34862).
+
+Open ranges belong to plugins, modules and libraries, where the BOM decides the resolved version: never flag or pin
+them there. lutece-core and the BOM (`lutece-platform`) declare fixed versions, never a range, and each version they
+name is published: a range or an unpublished version there breaks the build of the BOM and of the starters.
+
 ## Diagnosing
 
 ```bash

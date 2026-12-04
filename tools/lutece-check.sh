@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # lutece-check.sh — every mechanical check of a Lutece project against Lutece 8, in one pass; changes nothing.
 #
-#   lutece-check.sh [project_dir]      the findings of this project, per tool, with what to do
-#   lutece-check.sh --explain CODE     what a check proves and how to fix what it reports
+#   lutece-check.sh [project_dir]              the findings of this project, per tool, with what to do
+#   lutece-check.sh --explode [project_dir]    the same, after assembling the project (mvn lutece:exploded-lite)
+#   lutece-check.sh --explain CODE             what a check proves and how to fix what it reports
 #
 # Runs verify-migration.sh, scan-template-design.py, check-i18n-keys.sh, check-template-parse.sh and, on a site,
 # site_check.py, keeps their full
 # output under <project>/target/checkup/ and prints the findings to act on (FAIL and WARN lines, INFO counted). A v7
 # project to migrate and a v8 project are checked the same way. Exit 1 when a tool reports a blocking finding (a FAIL,
 # an unresolved i18n key, a template that does not parse), else 0.
+# Never runs Maven to assemble the project unless --explode (or LUTECE_EXPLODE=1) is given: without an assembly under
+# target/ the template checks read LUTECE_CORE_TEMPLATES or the reference clone and name the checks they skip.
 set -uo pipefail
 S="$(cd "$(dirname "$0")" && pwd)"
 if [ "${1:-}" = --explain ]; then
@@ -25,6 +28,7 @@ if [ "${1:-}" = --explain ]; then
         on { sub(/^[[:space:]]*# ?/, ""); print }' "$S"/*.sh "$S"/*.py 2>/dev/null
     exit 0
 fi
+if [ "${1:-}" = --explode ]; then export LUTECE_EXPLODE=1; shift; else export LUTECE_EXPLODE="${LUTECE_EXPLODE:-0}"; fi
 ROOT=$(cd "${1:-.}" && pwd)
 . "$S/python.sh"
 OUT="$ROOT/target/checkup"
@@ -48,10 +52,11 @@ stopped() {
     { grep -E "lutecepowers: no working Python|EXPLODED failed" "$1"; tail -3 "$1"; } | sed 's/^ */   /' | awk '!seen[$0]++' | cut -c1-200
 }
 
-# Tells whether an assembled webapp carrying both macro families exists: the scanner and the i18n check then read it
-# and assemble nothing, so they can run side by side.
+# Tells whether the scanner and the i18n check can run side by side: they assemble nothing, either because an
+# assembled webapp carrying both macro families exists or because LUTECE_EXPLODE is not 1.
 assembled() {
     local d
+    [ "$LUTECE_EXPLODE" = 1 ] || return 0
     for d in target/lutece target/* webapp; do
         [ -d "$d/WEB-INF/templates/admin/themes/tabler" ] && [ -d "$d/WEB-INF/templates/skin/themes/macros" ] && return 0
     done
@@ -84,6 +89,7 @@ C="$OUT/scanner.clean.txt"
 w=$(grep -c " WARN " "$C"); i=$(grep -c " INFO " "$C")
 echo "   $w WARN, $i INFO"
 grep "^SCAN not applicable" "$C" | sed 's/^/   /'
+grep -E "^INFO (skipped|macro source|LUTECE_CORE_TEMPLATES)" "$C" | sed 's/^/   /' | cut -c1-200
 grep " WARN " "$C" | sed 's/^/   /' | cut -c1-160
 [ "$i" -eq 0 ] || grep " INFO " "$C" | awk '{print $2}' | sort | uniq -c | sort -rn | awk '{printf "   INFO %s x%s\n", $2, $1}'
 [ "$scan_rc" -eq 0 ] || { stopped "$C"; blocking=1; }
@@ -92,6 +98,7 @@ echo "== check-i18n-keys"
 I="$OUT/i18n.clean.txt"
 line=$(grep "^I18NKEYS" "$I" | tail -1)
 echo "   ${line:-no summary line, see $I}"
+grep "^INFO I18NKEYS" "$I" | sed 's/^/   /' | cut -c1-200
 u=$(echo "$line" | grep -o "unresolved=[0-9]*" | cut -d= -f2)
 case "$line" in ""|*"not performed"*) stopped "$I" ;; esac
 [ "${u:-1}" -eq 0 ] || { grep -E "unresolved|missing" "$I" | grep -v "^I18NKEYS" | head -10 | sed 's/^/   /'; blocking=1; }

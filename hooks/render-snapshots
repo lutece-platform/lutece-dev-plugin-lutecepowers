@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# render-snapshots — PostToolUse hook, opt-in: after an edit of a template, renders again the snapshot cases it touches
+# and hands back the differences accepted-diffs.txt does not cover (exit 2).
+#
+# Off unless LUTECEPOWERS_SNAPSHOTS names a directory holding one snapshot directory per artefact, named after the
+# artifactId of its pom.xml (the layout of tools/snapshots/render-snapshots.sh). The cases are those of the edited
+# template, of the templates whose source names its path, and every case when a plugin descriptor declares it. A
+# prepare.sh of the snapshot directory runs as prepare.sh <checkout> <out dir> and its output is rendered instead of
+# the checkout. The core is the one render-snapshots.sh finds (LUTECE_CORE_TEMPLATES, LUTECE_CORE_CLASSES). Nothing
+# is built: a missing prerequisite or a failing prepare.sh gets one non-blocking note per session and the hook stops.
+# Silent on any other file, on a project without snapshots and when the rendering matches.
+# Usage: render-snapshots [harness]   harness = claude (default) | cursor. Claude Code gets a difference on stderr with
+# exit 2 and a note as additionalContext; Cursor (postToolUse) gets both as additional_context, exit 0.
+set -uo pipefail
+
+[ -n "${LUTECEPOWERS_SNAPSHOTS:-}" ] && [ -d "$LUTECEPOWERS_SNAPSHOTS" ] || exit 0
+HARNESS=${1:-}
+[ -n "$HARNESS" ] || { [ -n "${CURSOR_PROJECT_DIR:-}${CURSOR_PLUGIN_ROOT:-}" ] && HARNESS=cursor || HARNESS=claude; }
+IN=$(cat)
+T="${CLAUDE_PLUGIN_ROOT:-${CURSOR_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}}/tools"
+[ -f "$T/snapshots/render-snapshots.sh" ] || exit 0
+. "$T/python.sh" 2>/dev/null || exit 0
+[ -n "${LP_PYTHON:-}" ] || exit 0
+
+# Prints one field of the hook input: the edited file (file_path, path or target_file of tool_input, else a top-level
+# file_path), else a top-level field (session_id, else Cursor's conversation_id).
+input() {
+    printf '%s' "$IN" | python3 -c '
+import json, sys
+d, k = json.load(sys.stdin), sys.argv[1]
+i = d.get("tool_input") if isinstance(d.get("tool_input"), dict) else {}
+if k == "file_path":
+    v = next((i[n] for n in ("file_path", "path", "target_file") if i.get(n)), d.get("file_path"))
+else:
+    v = d.get(k) or (d.get("conversation_id") if k == "session_id" else None)
+sys.exit(1) if v is None else sys.stdout.write(str(v))' "$1" 2>/dev/null
+}
+
+# Prints stdin as the context the harness hands to the agent after the tool.
+context() {
+    python3 -c '
+import json, sys
+t = sys.stdin.read()
+print(json.dumps({"additional_context": t} if sys.argv[1] == "cursor" else {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": t}}))' "$HARNESS"
+}
+
+F=$(input file_path)
+[ -n "$F" ] && [ -f "$F" ] || exit 0
+F=$(cd "$(dirname "$F")" && pwd)/$(basename "$F")
+case "$F" in */webapp/WEB-INF/templates/*) ;; *) exit 0 ;; esac
+ROOT=${F%%/webapp/WEB-INF/templates/*}
+REL=${F#"$ROOT"/webapp/WEB-INF/templates/}
+[ -f "$ROOT/pom.xml" ] || exit 0
+ID=$(python3 -c '
+import re, sys
+t = re.sub(r"(?s)<!--.*?-->|<parent>.*?</parent>", "", open(sys.argv[1], encoding="utf-8", errors="replace").read())
+m = re.search(r"<artifactId>\s*([^<\s]+)", t)
+m and sys.stdout.write(m.group(1))' "$ROOT/pom.xml")
+SNAP="$LUTECEPOWERS_SNAPSHOTS/$ID"
+[ -n "$ID" ] && [ -d "$SNAP/models" ] || exit 0
+STAMP="${TMPDIR:-/tmp}/lutecepowers-snapshots-note-$(printf '%s|%s' "$(input session_id)" "$ROOT" | cksum | cut -d' ' -f1)"
+
+# Hands the agent a non-blocking note on what the rendering lacks, once per session and project, and ends the hook.
+note() {
+    [ -e "$STAMP" ] && exit 0
+    : > "$STAMP"
+    printf '%s' "lutecepowers: the snapshot cases of $ID were not rendered after this edit: $1 The hook builds nothing; render them with tools/snapshots/render-snapshots.sh once this is ready." | context
+    exit 0
+}
+
+# Prints the templates whose cases the edit touches: the edited one, those naming its path, all when a descriptor declares it.
+touched() {
+    python3 - "$SNAP/models" "$1" "$REL" <<'PY'
+import glob, os, re, sys
+models, art, rel = sys.argv[1:]
+base = os.path.join(art, "webapp/WEB-INF/templates")
+names = {re.sub(r"@[^/]*?(?=\.[^./]*$|$)", "", os.path.relpath(p, models)[:-5].replace(os.sep, "/"))
+         for p in glob.glob(os.path.join(models, "**/*.json"), recursive=True)}
+read = lambda p: open(p, encoding="utf-8", errors="replace").read() if os.path.isfile(p) else ""
+declared = any(re.search(r">\s*/?" + re.escape(rel) + r"\s*<", read(d)) for d in glob.glob(os.path.join(art, "webapp/WEB-INF/plugins/*.xml")))
+for n in sorted(names):
+    if declared or n == rel or rel in read(os.path.join(base, n)):
+        print(n)
+PY
+}
+
+OUT="${TMPDIR:-/tmp}/lutecepowers-snapshots/$ID"
+ART="$ROOT"
+mkdir -p "$OUT"
+if [ -f "$SNAP/prepare.sh" ]; then
+    ART="$OUT/artefact"
+    bash "$SNAP/prepare.sh" "$ROOT" "$ART" >"$OUT/prepare.log" 2>&1 \
+        || note "$SNAP/prepare.sh <checkout> <out dir> failed ($(tail -n 1 "$OUT/prepare.log")): it needs more than the checkout."
+fi
+CASES=()
+while IFS= read -r c; do CASES+=("$c"); done < <(touched "$ART")
+[ ${#CASES[@]} -gt 0 ] || exit 0
+[ -z "${LUTECE_CORE_CLASSES:-}" ] || [ -d "$LUTECE_CORE_CLASSES" ] || note "LUTECE_CORE_CLASSES ($LUTECE_CORE_CLASSES) is not a directory: the core is not compiled."
+
+bash "$T/snapshots/render-snapshots.sh" "$ART" "$SNAP" --out "$OUT/run" "${CASES[@]}" >"$OUT/run.log" 2>&1
+RC=$?
+[ $RC = 0 ] && exit 0
+grep -q "^SNAPSHOTS: " "$OUT/run.log" && note "$(grep -m1 "^SNAPSHOTS: " "$OUT/run.log" | cut -c12-)."
+DIFFS=$(grep "^DIFF " "$OUT/run.log")
+[ -n "$DIFFS" ] || note "render-snapshots.sh failed (exit $RC), log: $OUT/run.log."
+report() {
+    echo "lutecepowers: this edit of $(basename "$F") changes snapshot renderings of $ID that $SNAP/accepted-diffs.txt does not cover:"
+    echo "$DIFFS" | sed 's/^/  /'
+    echo "  fix the template, or, for an intended change, add a line <case> [<changed text>] <reason> to accepted-diffs.txt."
+}
+[ "$HARNESS" = cursor ] && { report | context; exit 0; }
+report >&2
+exit 2

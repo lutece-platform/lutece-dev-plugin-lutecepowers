@@ -8,7 +8,16 @@ import freemarker.template.TemplateBooleanModel;
 import freemarker.template.TemplateCollectionModel;
 import freemarker.template.TemplateDirectiveBody;
 import freemarker.template.TemplateDirectiveModel;
+import freemarker.core.CSSOutputFormat;
 import freemarker.core.Environment;
+import freemarker.core.HTMLOutputFormat;
+import freemarker.core.JSONOutputFormat;
+import freemarker.core.JavaScriptOutputFormat;
+import freemarker.cache.ConditionalTemplateConfigurationFactory;
+import freemarker.cache.FileExtensionMatcher;
+import freemarker.cache.FirstMatchTemplateConfigurationFactory;
+import freemarker.core.OutputFormat;
+import freemarker.core.TemplateConfiguration;
 import freemarker.template.TemplateExceptionHandler;
 import freemarker.template.TemplateHashModelEx;
 import freemarker.template.TemplateMethodModelEx;
@@ -140,14 +149,29 @@ public class Render
         return p;
     }
 
+    /** A template configuration giving a non-HTML template its own output format, as AbstractFreeMarkerTemplateService does. */
+    static TemplateConfiguration withOutputFormat( OutputFormat format )
+    {
+        TemplateConfiguration tc = new TemplateConfiguration( );
+        tc.setOutputFormat( format );
+        return tc;
+    }
+
     /** Entry point: core templates root, plugin templates root, output directory, then template paths relative to the plugin root. */
     public static void main( String[] args ) throws Exception
     {
         String core = args[0], plugin = args[1], out = args[2], autoIncludes = args[3];
-        Configuration cfg = new Configuration( Configuration.VERSION_2_3_32 );
+        Configuration cfg = new Configuration( Configuration.VERSION_2_3_35 );
         TemplateLoader base = new MultiTemplateLoader( new TemplateLoader[] { new FileTemplateLoader( new File( plugin ) ), new FileTemplateLoader( new File( core ) ) } );
         cfg.setTemplateLoader( new NoThemeOverride( base ) );
         cfg.setNumberFormat( "0.######" );
+        cfg.setOutputFormat( HTMLOutputFormat.INSTANCE );
+        cfg.setAutoEscapingPolicy( Configuration.ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY );
+        cfg.setTemplateConfigurations( new FirstMatchTemplateConfigurationFactory(
+            new ConditionalTemplateConfigurationFactory( new FileExtensionMatcher( "js" ), withOutputFormat( JavaScriptOutputFormat.INSTANCE ) ),
+            new ConditionalTemplateConfigurationFactory( new FileExtensionMatcher( "json" ), withOutputFormat( JSONOutputFormat.INSTANCE ) ),
+            new ConditionalTemplateConfigurationFactory( new FileExtensionMatcher( "css" ), withOutputFormat( CSSOutputFormat.INSTANCE ) ) ).allowNoMatch( true ) );
+        cfg.setURLEscapingCharset( "UTF-8" );
         cfg.setTemplateExceptionHandler( TemplateExceptionHandler.RETHROW_HANDLER );
         cfg.setLogTemplateExceptions( false );
         for ( String include : new String[] { "commons_bs5_tabler.html", "commons_backport.html", "admin/util/calendar/macro_datetimepicker.html", "skin/themes/global_theme_commons.ftl" } )
@@ -272,9 +296,9 @@ public class Render
 
         /** Parses a JSON object into a map. */
         @SuppressWarnings( "unchecked" )
-        static Map<String, Object> parse( String text ) { return (Map<String, Object>) new Json( text ).value( ); }
+        static Map<String, Object> parse( String text ) throws TemplateModelException { return (Map<String, Object>) new Json( text ).value( ); }
 
-        Object value( )
+        Object value( ) throws TemplateModelException
         {
             ws( );
             char c = s.charAt( i );
@@ -290,9 +314,17 @@ public class Render
             return num.contains( "." ) || num.contains( "e" ) || num.contains( "E" ) ? (Object) Double.parseDouble( num ) : (Object) Long.parseLong( num );
         }
 
-        /** A {"$date": "yyyy-MM-dd[THH:mm:ss]"} object becomes a java.util.Date, so a template's ?date / ?is_date branch renders offline. */
-        static Object typed( Map<String, Object> m )
+        /**
+         * A {"$date": "yyyy-MM-dd[THH:mm:ss]"} object becomes a java.util.Date, so a template's ?date / ?is_date branch
+         * renders offline; a {"$markup": "<b>x</b>"} object becomes an HTML markup value, printed without escaping as
+         * an HtmlMarkup of the model is.
+         */
+        static Object typed( Map<String, Object> m ) throws TemplateModelException
         {
+            if ( m.size( ) == 1 && m.get( "$markup" ) instanceof String )
+            {
+                return HTMLOutputFormat.INSTANCE.fromMarkup( (String) m.get( "$markup" ) );
+            }
             if ( m.size( ) == 1 && m.get( "$date" ) instanceof String )
             {
                 String v = (String) m.get( "$date" );
@@ -302,7 +334,7 @@ public class Render
             return m;
         }
 
-        Map<String, Object> object( )
+        Map<String, Object> object( ) throws TemplateModelException
         {
             Map<String, Object> m = new HashMap<>( );
             i++;
@@ -322,7 +354,7 @@ public class Render
             }
         }
 
-        List<Object> array( )
+        List<Object> array( ) throws TemplateModelException
         {
             List<Object> l = new ArrayList<>( );
             i++;

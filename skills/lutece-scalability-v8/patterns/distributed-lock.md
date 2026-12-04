@@ -1,6 +1,6 @@
 # Pattern — Concurrency on a contended resource (CAS vs distributed lock) & ID generation
 
-> The most critical axis for any plugin managing a **contended resource**: slots, quotas, stock, counters. Reference: `lutece-form-plugin-forms` (`FormService.saveFormUnderQuotaLock`, `LockDAO`/`forms_lucene_lock`). Forbidden everywhere: `synchronized`, `ReentrantLock`, `Collections.synchronized`, in-memory counter — they **do not cross the JVM boundary**.
+> The most critical axis for any plugin managing a **contended resource**: slots, quotas, stock, counters. Reference: `lutece-form-plugin-forms` (`FormService.saveFormUnderQuotaLock`, `LockDAO`/`forms_lucene_lock`). Forbidden as the only guard of state shared across nodes: `synchronized`, `ReentrantLock`, `Collections.synchronized`, in-memory counter — they **do not cross the JVM boundary**. A lock on a resource of one JVM (the `IndexWriter` of a local index) stays.
 
 ## Choose the primitive by the data model (decide this FIRST)
 Two correct, cluster-safe primitives. Both rest on the same atomic-conditional-UPDATE + rows-affected trick; pick by **how capacity is represented**:

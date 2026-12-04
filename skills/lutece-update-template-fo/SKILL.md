@@ -53,6 +53,7 @@ If the clone is missing, the theme also ships in any assembled site under
   jQuery to vanilla JS: [reference/patterns.md](reference/patterns.md)
 - Complete page examples to copy from: [reference/examples.md](reference/examples.md)
 - Front-office conventions: `rules/template-front-office.md`
+- Output escaping, `params`, values in scripts and URLs: `rules/freemarker-escaping.md`
 
 ## Cross-cutting conventions
 
@@ -88,7 +89,7 @@ If the clone is missing, the theme also ships in any assembled site under
 - For boolean expressions, put the condition in parentheses if necessary: `(x != '')?then('a', 'b')`
 
 ### cForm - Forms
-- Attributes not covered by the parameters via `params`: `params={'name': 'createAccount'}`
+- Attributes the parameters do not cover go in the `params` map: `params={'autocomplete': 'off'}`; `name`, `action`, `enctype` are parameters
 
 ### i18n
 - All displayed text must use `#i18n{plugin.key}`
@@ -197,5 +198,5 @@ If the clone is missing, the theme also ships in any assembled site under
 - **Do not keep a separate `<figcaption>`** — use the `caption` parameter of `<@cFigure>`
 - **Do not use `<@cBtn>` for clickable cards** — use `<@cLink class='ma-card' label=''>` when it is a clickable area not styled as a button
 - **Do not keep duplicated/dead code** during the migration — re-read the result to spot buggy copy-paste and unnecessary `<!-- ... -->` comments
-- **NEVER keep jQuery** in a migrated template (`$(...)`, `jQuery(...)`, `.on()`, `.addClass()`, `.animate()`, `$(document).ready()`, etc.) — the theme does not load jQuery, the code would crash at runtime. Always rewrite in vanilla JS (see the dedicated section)
+- **jQuery** in a migrated template (`$(...)`, `jQuery(...)`, `.on()`, `$(document).ready()`…): keep, port or report it as `rules/template-front-office.md` § JavaScript decides (the theme loads jQuery only with `library-theme-jquery`); the port uses the table of `reference/patterns.md`
 

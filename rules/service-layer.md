@@ -26,6 +26,8 @@ Canonical statement of the rule; other files link here instead of repeating it.
 - Prefer `@Inject` field injection for services
 - Use `CDI.current().select(IMyService.class).get()` only in static contexts (Home classes, objects created with `new`); a CDI bean injects what it looks up (CD08)
 - Multiple implementations or a name known at run time, in a bean: `@Inject @Any Instance<IProvider> _providers`, then `_providers.stream( )` or `CdiHelper.resolve( _providers, strName )`; outside a bean: `CDI.current().select(IProvider.class).stream()`
+- A CDI bean is never created with `new`: the container injects nothing into that instance, its `@Inject` fields stay null (`NullPointerException` at first use)
+- A bean looked up by name (`CDI.current( ).select( X.class, NamedLiteral.of( strName ) ).get( )`) carries exactly that `@Named( "…" )`: without it the lookup throws `UnsatisfiedResolutionException` (WELD-001334), and in a daemon it ends the whole run
 - An event, in a bean: `@Inject Event<X> _event`, then `_event.fire( x )` or `fireAsync( x )`
 
 ## CDI Eligibility — Decision Matrix
@@ -69,10 +71,16 @@ public @interface MyQualifier
 
 Usage: `CDI.current().select( SomeService.class, MyQualifier.Literal.INSTANCE ).get();`
 
+## Code reached without a request
+
+An indexer or a daemon calls page, portlet and content code with `request == null` (core `PageIndexer`:
+`getPageContent( nIdPage, 0, null )`). A method that receives the request tests it before it reads a session, a
+user or a role from it; a visibility or role check answers for an anonymous visitor when the request is null.
+
 ## Events (CDI)
 
-- Fire synchronous: `CDI.current().getBeanManager().getEvent().fire(new MyEvent(...))` — triggers `@Observes` observers
-- Fire asynchronous: `CDI.current().getBeanManager().getEvent().fireAsync(new MyEvent(...))` — triggers `@ObservesAsync` observers
+- Fire synchronous: `_event.fire( new MyEvent( ... ) )` on an `@Inject Event<MyEvent> _event` in a bean, `CDI.current( ).getBeanManager( ).getEvent( ).fire( ... )` in static code only — triggers `@Observes` observers
+- Fire asynchronous: `fireAsync( ... )` on the same objects — triggers `@ObservesAsync` observers
 - With qualifier: `.select(new TypeQualifier(EventAction.CREATE)).fire(event)` or `.fireAsync(event)`
 - Observe sync: `public void onEvent(@Observes MyEvent event) { }`
 - Observe async: `public void onEvent(@ObservesAsync MyEvent event) { }`
@@ -96,6 +104,8 @@ MicroProfile Config is the single read path: `AppPropertiesService` reads `Confi
 - Static read: `AppPropertiesService.getProperty("key", "default")`
 - Injected: `@Inject @ConfigProperty(name = "key", defaultValue = "x")`
 - Datastore: `DatastoreService.getInstanceDataValue("key", "default")` is a database key-value store read explicitly by the caller. It is **not** a ConfigSource and does not override properties.
+- A key written in a configuration file is the one the code reads, letter for letter: a key nothing reads is ignored without a log and the default applies (library-httpaccess reads `httpAccess.connectionTimeout`; `httpAccess.connexionTimeout` sets nothing). Grep the constant in the component before writing the key.
+- A URL written in a mail or a notification is `AppPathService.getProdUrl( request )`: `lutece.prod.url`, the base URL of the request when it is empty. `init.webapp.prod.url` is the install default `http://127.0.0.1/lutece`, not the address of the site.
 
 ## One-shot actions
 
@@ -122,6 +132,31 @@ boolean bValid = MessageDigest.isEqual( strKey.getBytes( StandardCharsets.UTF_8 
 Never `CryptoService.encrypt( nIdAction + nIdUser + … + strSecret, "SHA-256" )`: `int` and `long` operands are added
 before the concatenation, so two sets of values with the same sum carry the same key. Never `StringUtils.equals` on a
 signature, and check both values for null first. `hmacSHA256` keys with the application crypto key (core `CryptoService`).
+
+## Session and administrator accounts
+
+- No server state keyed by the session id (a map, a cache or a row keyed by `session.getId( )`, a captcha or upload
+  store): `SecurityService.registerUser` gives the session a new id when a user signs in, and the entry is orphaned.
+  Keep such state in session attributes, `changeSessionId` keeps them. An authentication module that registers the
+  user again on each request passes a user with the same `getName( )`, otherwise the id changes each time.
+- An administrator's password changes through `AdminUserHome.update( user, PasswordUpdateMode.UPDATE )`, an account is
+  removed through `AdminUserHome.remove`: they end the back office sessions of that administrator
+  (`AdminUserCredentialsService`). A write in SQL or through another DAO is seen only when the cache entry expires.
+
+## Imports, exports and shared configuration
+
+- An import (JSON of a form, a step) resolves every id of the file to an object of the same file, and checks all the
+  references before it writes anything.
+- An export run in the background gets a copy of the filters taken when the rights were checked, never the session
+  objects the user can still change.
+- An upload that replaces part of a shared configuration (a singleton, an application-scoped bean) is validated
+  before the configuration changes: a refused save leaves it as it was.
+
+## Stored files
+
+- A file is read, copied and deleted through the file store provider that stored it. Keep the provider name with the key (a column next to it, as forms keeps it with each response), or write and read through one fixed provider name; never read it through another provider, the default one included. The database file store deletes a file only for the provider recorded in its origin (`core_file.origin`, core LUT-35924): a delete through another provider is refused and logged.
+- `FileImagePublicService` serves only the files stored through `publicImageFileStoreProvider`; an image shown publicly is stored through that provider.
+- The filegenerator provider serves only its own temporary files: it is not a general-purpose provider.
 
 ## Cache Integration
 

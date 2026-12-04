@@ -45,7 +45,7 @@ scope and dependencies through `CDI.current( ).select( … )`. Interval in prope
 
 ## Events
 
-Fire with `CDI.current( ).getBeanManager( ).getEvent( ).fire( … )` or `.fireAsync( … )`, qualified with
+Fire with `@Inject Event<X> _event` then `_event.fire( … )` or `.fireAsync( … )` in a bean (`CDI.current( ).getBeanManager( ).getEvent( )` in static code only), qualified with
 `.select( new TypeQualifier( EventAction.CREATE ) )`; observe with `@Observes` / `@ObservesAsync`. Core resource
 events: `fr.paris.lutece.portal.business.event.ResourceEvent` (`getIdResource( )`, `getTypeResource( )`). Several
 implementations of one interface: `CDI.current( ).select( IProvider.class ).stream( )`.
@@ -54,6 +54,8 @@ implementations of one interface: `CDI.current( ).select( IProvider.class ).stre
 
 1. `@Controller( right = … )`: `processController` checks it (never `init( )` in the bean or the JSP).
 2. `securityTokenEnabled = true`: the core puts the token in every form and validates every `@Action` POST.
-3. `securityTokenAction` on confirmation views, so the confirm button carries the token of the action.
+3. `securityTokenAction` on confirmation views, so the confirm button carries the token of the action; never a token in a
+   URL (`rules/web-bean.md`).
 4. `RBACService.getAuthorizedCollection( )` when RBAC is on; `AdminWorkgroupService.getAuthorizedCollection( )` for
    workgroups.
+5. Output escaping (templates and the HTML a bean puts in the model): `rules/freemarker-escaping.md`.

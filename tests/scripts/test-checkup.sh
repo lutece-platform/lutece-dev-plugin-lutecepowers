@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks that lutece-check.sh reports a broken template as blocking (exit 1) with its parse error, a scanner that could not
 # run, and a jar library (no webapp/) as not applicable to the scanner and the i18n check, without assembling it.
+# A plugin without an assembly is checked without Maven, the checks it skips named.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 T=$(mktemp -d)
@@ -27,6 +28,16 @@ if grep -qs "lutece:exploded" "$J/mvn-called" || echo "$SCAN" | grep -q "stopped
     echo "FAIL: expected a jar library to be not applicable to the scanner and the i18n check, with no assembly"; echo "$OUT"; exit 1
 fi
 echo "PASS: checkup declares the scanner and the i18n check not applicable to a jar library"
+P="$T/plugin"
+mkdir -p "$P/webapp/WEB-INF/templates/admin/plugins/x"
+printf '<project><artifactId>plugin-x</artifactId></project>\n' > "$P/pom.xml"
+echo "<@pageContainer>#i18n{x.title}</@pageContainer>" > "$P/webapp/WEB-INF/templates/admin/plugins/x/a.html"
+rm -f "$J/mvn-called"
+OUT=$(PATH="$J/bin:$PATH" LUTECE_EXPLODE= bash "$HERE/../../tools/lutece-check.sh" "$P" 2>&1)
+if grep -qs "lutece:exploded" "$J/mvn-called" || ! echo "$OUT" | grep -q "INFO skipped TD44"; then
+    echo "FAIL: expected a plugin without an assembly checked without mvn lutece:exploded, the skipped checks named"; echo "$OUT"; exit 1
+fi
+echo "PASS: checkup assembles nothing without --explode and names the checks it skips"
 OUT=$(LP_PYTHON= bash "$HERE/../../tools/lutece-check.sh" "$T" 2>&1); RC=$?
 SCAN=$(echo "$OUT" | sed -n '/^== scan-template-design/,/^== check-i18n-keys/p')
 if [ "$RC" -eq 1 ] && echo "$SCAN" | grep -q "stopped before the end" && echo "$SCAN" | grep -q "no working Python"; then

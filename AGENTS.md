@@ -42,8 +42,14 @@ bash scripts/build-tables.sh
 bash tests/hooks/test-session-start.sh
 bash tests/hooks/test-migration-gate.sh
 bash tests/hooks/test-verify-edit.sh
+bash tests/hooks/test-render-snapshots-hook.sh
 bash tests/scripts/test-i18n-unused.sh
 bash tests/scripts/test-template-rules.sh
+bash tests/scripts/test-params-codemod.sh
+bash tests/scripts/test-macro-defs.sh
+bash tests/scripts/test-render-snapshots.sh
+bash tests/scripts/test-autoescape-scanners.sh
+bash tests/scripts/test-semgrep-rules.sh
 bash tests/scripts/test-checkup.sh
 bash tests/scripts/test-bundles.sh
 bash tests/scripts/test-fix-i18n-bundles.sh
@@ -95,6 +101,7 @@ bash tests/scripts/test-site-force.sh
 bash tests/scripts/test-e2e-site-cache.sh
 bash tests/scripts/test-e2e-src-digest.sh
 bash tests/scripts/test-run-all-down.sh
+bash tests/scripts/test-render-bench.sh
 bash tests/scripts/test-ci-maven-retry.sh
 claude plugin validate .
 ```

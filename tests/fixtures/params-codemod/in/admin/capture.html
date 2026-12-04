@@ -1,0 +1,19 @@
+<#assign spanParams>data-a="1" aria-label="${label}"</#assign>
+<@span params=spanParams />
+<#assign strParams='role="tab"' />
+<@span params=strParams />
+<@span params=strParams />
+<#assign kept>data-k="1"</#assign>
+<@span params=kept />
+<div ${kept}></div>
+<#if x><#assign cond>data-c="1"</#assign></#if>
+<@span params=cond />
+<#macro local>
+	<#local inner>data-i="${i}"</#local>
+	<@span params=inner />
+</#macro>
+<#if y><#assign ac>autocomplete="off"</#assign><#else><#assign ac = "" /></#if>
+<@span params=ac />
+<#if z><#assign raw>data-r="1"</#assign></#if>
+<@span params=raw />
+<p ${raw}></p>

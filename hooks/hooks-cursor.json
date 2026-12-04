@@ -5,6 +5,11 @@
       {
         "command": "bash ./hooks/session-start cursor"
       }
+    ],
+    "postToolUse": [
+      {
+        "command": "bash ./hooks/render-snapshots cursor"
+      }
     ]
   }
 }

@@ -54,7 +54,7 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
 - Signature (`components/alert/cAlert.ftl`): `id title isHtmlTitle=false htmlTitleLevel=3 type='primary' iconType='informative' class classText dismissible=false params`
 - `title` is the main message; nested content is secondary (`alert-content`). Self-closing when there is no body: `<@cAlert type='warning' title=msg />`
 - `type` sets the class `alert-${type}`, and `cAlert.ftl` gives `danger`, `warning` and `success` their own icon and ARIA role; any other value (`primary`, `info`) keeps the `info-circle` icon and `role="status"`. The theme's `components/alert.css` styles `alert-primary` and `alert-info`. A first class token among `warning`, `primary`, `danger`, `success` in `class` (`class='danger'`) overrides `type`; both work, prefer `type`
-- `isHtmlTitle=true` when the message carries markup; `dismissible=true` for a closable alert
+- `isHtmlTitle=true` writes the title as a heading of level `htmlTitleLevel`; the title stays escaped text (markup comes as a `HtmlMarkup` model value); `dismissible=true` for a closable alert
 - Inline icon SVGs are unnecessary, the macro handles the icon (`iconType`)
 - The DOM is `alert > alert-header (alert-icon, alert-text) + alert-content`: CSS written for a flat `.alert > .alert-title` does not apply
 
@@ -200,7 +200,7 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
   <#assign stepTwoHref>jsp/site/Portal.jsp?id=${form.id}<#if condition>&ref=${ref}</#if></#assign>
   <@cStepDone actionHref=stepTwoHref ...>
   ```
-- For HTML attributes via `params`, same rule:
+- For HTML attributes, same rule: compute the value, then pass it in the `params` map, which escapes it:
   ```freemarker
   <#assign btnTitle = '#i18n{label.lastLogin} : '>
   <#if user.getLastLogin()?has_content>
@@ -210,7 +210,7 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
   </#if>
   <@cBtn params={'title': btnTitle} ... />
   ```
-- This avoids quote-escaping problems (`&apos;`) and ParseExceptions
+- Never build the attribute itself as a string (`params='title="${btnTitle}"'`): an interpolation in a string literal is not escaped
 
 ### cImg - Images
 - `class='img-fluid'` is applied by default, no need to specify it
@@ -252,10 +252,10 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
   ```freemarker
   <@cStepNext step='3' title='#i18n{...}' />
   ```
-- **Never** inline a FreeMarker condition in the `title` parameter of the `cStep*` macros — use an `<#assign>` variable defined **inside `<@cTpl>`** (just after line 1) and pass it without quotes:
+- **Never** inline a FreeMarker condition in the `title` parameter of the `cStep*` macros — use an expression `<#assign>` defined **inside `<@cTpl>`** (just after line 1) and pass it without quotes. Never a captured block: the macro runs `?replace` on its title, which fails on markup (`rules/freemarker-escaping.md`):
   ```freemarker
   <@cTpl>
-  <#assign stepFormTitle><#if form.title != "">${form.title}<#else>#i18n{...default}</#if></#assign>
+  <#assign stepFormTitle = ( form.title != '' )?then( form.title, '#i18n{...default}' )>
   <@cStepDone step='1' title=stepFormTitle idx=0>
       ...
   </@cStepDone>
@@ -280,7 +280,7 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
 ### cInput hidden - Empty class
 - `class=''` on hidden inputs prevents the default `form-control` class; a hidden input is not displayed, so this is cosmetic and optional:
   ```freemarker
-  <@cInput type='hidden' name='token' value='${token}' class='' />
+  <@cInput type='hidden' name='page' value='myplugin' class='' />
   ```
 
 ### cFieldset - Replacing fieldset/legend
@@ -417,8 +417,8 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
   ```
 - The JS can then do `document.getElementById('bl-toc')` and `appendChild(li)` normally.
 
-### jQuery → Vanilla JS - Mandatory conversion
-**The theme does not load jQuery** (`page_frameset.html`, optional `library-theme-jquery` only). Any JavaScript using `$(...)`, `jQuery(...)` or jQuery plugins must be **systematically** rewritten in vanilla JS when migrating a template — it is non-negotiable, otherwise the code breaks at runtime. Code depending on a jQuery plugin (DataTables, Select2, jQuery UI…) needs a manual port to a vanilla equivalent or a core macro; flag it to the user.
+### jQuery → Vanilla JS
+**The theme loads jQuery only when the project declares `library-theme-jquery`** (`page_frameset.html`). Whether the calls are kept, ported or turn into a pom dependency is decided by `rules/template-front-office.md` § JavaScript; this table is the port.
 
 Standard mapping of the most common jQuery operations:
 
@@ -438,7 +438,7 @@ Standard mapping of the most common jQuery operations:
 | `$el.removeAttr('foo')` | `el.removeAttribute('foo')` |
 | `$el.data('foo')` | `el.dataset.foo` |
 | `$el.text()`, `$el.text('...')` | `el.textContent` (read/write) |
-| `$el.html()`, `$el.html('...')` | `el.innerHTML` (read/write) |
+| `$el.html()`, `$el.html('...')` | `el.textContent` for text; build markup with `document.createElement`; never `innerHTML` with data |
 | `$el.val()`, `$el.val('...')` | `el.value` (read/write) |
 | `$el.width()`, `$el.height()` | `el.offsetWidth`, `el.offsetHeight` |
 | `$el.css('color')` (read) | `getComputedStyle(el).color` |
@@ -447,7 +447,7 @@ Standard mapping of the most common jQuery operations:
 | `$el.append(child)` | `el.appendChild(child)` or `el.append(child)` |
 | `$el.prepend(child)` | `el.prepend(child)` |
 | `$el.remove()` | `el.remove()` (already native) |
-| `$el.empty()` | `el.replaceChildren()` or `el.innerHTML = ''` |
+| `$el.empty()` | `el.replaceChildren()` |
 | `$el.on('click', fn)` | `el.addEventListener('click', fn)` |
 | `$el.off('click', fn)` | `el.removeEventListener('click', fn)` |
 | `$el.click(fn)`, `.keydown(fn)`, `.submit(fn)` | `el.addEventListener('click', fn)`, `'keydown'`, `'submit'` |

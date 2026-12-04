@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
 """scan-template-design.py — design smells in Lutece 8 templates that are already written with macros.
 
-Usage: scan-template-design.py [project_root] [--json] [--flat] [--warn-only] [--no-exploded]
+Usage: scan-template-design.py [project_root] [--json] [--flat] [--warn-only] [--explode]
+       LUTECE_EXPLODE=1 scan-template-design.py ...    same as --explode
+       LUTECE_CORE_TEMPLATES=<dir>/WEB-INF/templates scan-template-design.py ...    core macros from that webapp
 
 Reads webapp/WEB-INF/templates/{admin,skin} and src/sql, classifies every template (list, form, page,
 fragment, email, fo) and reports the house rules a syntactically valid template can still break.
-Macro names, macro signatures and Tabler icon names are read from the **assembled webapp**
-(`target/lutece`, produced by `ensure-exploded.sh`, which is the precondition of the analysis): it carries the
-core, every declared dependency and the project, at the versions this project really resolves. A project that
-ships both macro families (the core) is its own source. `--no-exploded` falls back on the reference clone and
-must be declared in the report, because a clone can be another version of the core.
-A project with neither webapp/ nor src/sql (a jar library) has nothing to scan: the scan says it is not applicable
-and assembles nothing.
+Macro names, macro signatures and Tabler icon names are read, in this order, from LUTECE_CORE_TEMPLATES, the
+**assembled webapp** already under target/ (`ensure-exploded.sh` writes it: the core, every declared dependency and
+the project, at the versions this project really resolves), the project itself when it ships both macro families
+(the core), else the reference clone (~/.lutece-references/lutece-core), which can be another version of the core:
+say so in the report.
+The scan is read-only: it never runs Maven. `--explode` (or LUTECE_EXPLODE=1) assembles a project that has no
+assembly first (`ensure-exploded.sh`, `mvn lutece:exploded-lite`, a heavy job that writes target/) and stops with
+exit 2 when it cannot. A check whose source is missing is skipped and named on stderr ("INFO skipped ...").
+`--no-exploded` is accepted and changes nothing (it was the opt-out when the scan assembled by default).
+A project with neither webapp/ nor src/sql (a jar library) has nothing to scan: the scan says it is not applicable.
 Report on stdout: human text by default, JSON with --json, one line per finding with --flat; only what was asked
 for, so the output can be redirected to a file. Progress and diagnostics go to stderr. Exit code 0 when the scan
-ran, 2 when it could not (the project would not assemble): a caller must tell "nothing found" from "not checked".
+ran, 2 when it could not (--explode and the project would not assemble): a caller must tell "nothing found" from
+"not checked".
 
 WARN = fix it or justify it in the report.  INFO = judgment call, decide and say why.
 
@@ -51,7 +57,7 @@ Both sides
   TD16 WARN  argument a macro does not declare: the core macros collect it in `deprecated...` and print an HTML warning comment
   TD41 WARN  the same argument passed twice in one macro call: FreeMarker keeps the last value silently
   TD42 WARN  @checkBox orientation='switch' without value: the switch branch submits an empty string, not 'on'
-  TD30 WARN  macro defined nowhere in the assembled webapp (INFO only in the --no-exploded fallback)
+  TD30 WARN  macro defined nowhere in the assembled webapp (INFO on the reference clone when a dependency is not cloned)
   TD32 WARN  icon name neither in tabler-icons.min.css nor an alias of the theme icon macro (BO icon.ftl aliases 40 FontAwesome names, FO cIcon none)
   TD35 WARN  stray text '" />' between tags (broken copy-paste)
   TD36 INFO  literal words in title=/label=/labelKey=/helpKey=/modalTitle=/home= or in a cTitle/cText/cInline body without #i18n{}
@@ -149,7 +155,6 @@ RAW_FO_TAGS = ("form", "input", "select", "option", "button", "table")
 ROW_MARKERS = ("<@tr", "<tr", "<@manageFeatureItem", "<@li", "<li", "<@card", "<@row", "<@columns", "<@div")
 ICON_ATTRS = ("buttonIcon", "btnIcon", "linkIcon", "tagIcon", "iconName", "actionIcon", "tabIcon", "iconTitle")
 ACTION_ICONS = r"(buttonIcon|btnIcon)='(edit|pencil|trash)'"
-RAW_AMP = r"(href|action)='[^']*\?[^']*&(?!amp;|#)[a-z_]+="
 CALL = re.compile(r"<@([A-Za-z_][A-Za-z0-9_.]*)((?:'[^']*'|\"[^\"]*\"|[^>'\"])*)/?>", re.S)
 MACRO_DEF = re.compile(r"<#macro\s+([A-Za-z_][A-Za-z0-9_]*)((?:'[^']*'|\"[^\"]*\"|[^>'\"])*)>", re.S)
 
@@ -209,6 +214,7 @@ def strip_scripts_js(text):
     return re.sub(r"<script\b[^>]*>.*?</script>", blank, text, flags=re.S | re.I)
 
 
+RAW_AMP = r"(href|action)='[^']*\?[^']*&(?!amp;|#)[a-z_]+="
 PICKER_TYPES = re.compile(r"\btype='(date|time|datetime|daterange|datetimerange)'")
 INLINE_SCRIPT = re.compile(r"<script\b(?![^>]*\bsrc\s*=)[^>]*>(.*?)</script>", re.S | re.I)
 
@@ -385,7 +391,9 @@ def signature_params(raw):
     if catch_all and catch_all.group(1) != "deprecated":
         return None
     cleaned = strip_strings(raw.replace("...", ""))
-    cleaned = re.sub(r"\[[^\]]*\]|\([^)]*\)|\{[^}]*\}", "", cleaned)
+    cleaned = re.sub(r"\[[^\]]*\]|\([^)]*\)|\{[^}]*\}", "''", cleaned)
+    # FreeMarker accepts commas between parameters (<#macro m a, b>) and spaces around =
+    cleaned = re.sub(r"\s*=\s*", "=", cleaned.replace(",", " "))
     names = set()
     for token in cleaned.split():
         name = token.split("=")[0].strip()
@@ -536,9 +544,14 @@ class Knowledge:
         self.source = "reference clone"
         self.webapps = []
         templates_root = os.path.join(CORE, "webapp/WEB-INF/templates")
+        candidates = []
+        override = os.environ.get("LUTECE_CORE_TEMPLATES", "")
+        if override:
+            # a WEB-INF/templates directory: its webapp is two levels up
+            candidates.append((os.path.dirname(os.path.dirname(os.path.abspath(override))), "LUTECE_CORE_TEMPLATES (%s)" % override))
         # lutece:exploded writes target/lutece, lutece:exploded-lite writes target/<artifactId>-<version>
-        candidates = [(d, "assembled webapp (%s)" % os.path.relpath(d, root)) for d in
-                      [os.path.join(root, "target/lutece")] + sorted(glob.glob(os.path.join(root, "target", "*")))]
+        candidates += [(d, "assembled webapp (%s)" % os.path.relpath(d, root)) for d in
+                       [os.path.join(root, "target/lutece")] + sorted(glob.glob(os.path.join(root, "target", "*")))]
         candidates.append((os.path.join(root, "webapp"), "the project itself"))
         for base, label in candidates:
             bo = os.path.join(base, "WEB-INF/templates/admin/themes/tabler")
@@ -1250,6 +1263,22 @@ def walk(root, sub, ext):
     return sorted(out)
 
 
+def source_notes(know):
+    """INFO lines naming the macro source when it is not the project's own assembly, and the checks skipped for
+    lack of a source: a skipped check must never read as a clean one."""
+    hint = "run with --explode or set LUTECE_CORE_TEMPLATES"
+    notes = []
+    if know.source == "reference clone" and know.available:
+        notes.append("INFO macro source: reference clone %s, possibly another core version than the project resolves; %s" % (CORE, hint))
+    if not know.available:
+        notes.append("INFO skipped TD16, TD21, TD30, TD42, TD68, TD72: core macros not found; %s" % hint)
+    if not know.icons:
+        notes.append("INFO skipped TD32, TD62: Tabler icon font not found; %s" % hint)
+    if not know.source.startswith("assembled"):
+        notes.append("INFO skipped TD44, TD47, TD51, TD61: they read the assembled webapp (links, assets, theme CSS); run with --explode")
+    return notes
+
+
 def main():
     """Entry point."""
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -1261,7 +1290,10 @@ def main():
         print("SCAN not applicable: no webapp/ and no src/sql in this project, nothing to scan nor to assemble")
         return 0
     know = Knowledge(root)
-    if know.source == "reference clone" and "--no-exploded" not in sys.argv:
+    explode = ("--explode" in sys.argv or os.environ.get("LUTECE_EXPLODE") == "1") and "--no-exploded" not in sys.argv
+    if os.environ.get("LUTECE_CORE_TEMPLATES") and not know.source.startswith("LUTECE_CORE_TEMPLATES"):
+        print("INFO LUTECE_CORE_TEMPLATES ignored: %s holds no admin/themes/tabler and skin/themes/macros" % os.environ["LUTECE_CORE_TEMPLATES"], file=sys.stderr)
+    if know.source == "reference clone" and explode:
         print("no assembled webapp yet: running ensure-exploded.sh (mvn lutece:exploded-lite, it writes target/)", file=sys.stderr)
         script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ensure-exploded.sh")
         result = subprocess.run(["bash", script, root], capture_output=True, encoding="utf-8", errors="replace")
@@ -1271,8 +1303,10 @@ def main():
         if know.source == "reference clone":
             print("scan not performed: the project could not be assembled, and the macro signatures, the icon font", file=sys.stderr)
             print("  and the templates it includes from its dependencies would come from a reference clone of", file=sys.stderr)
-            print("  another version. Fix the build, or pass --no-exploded to accept the clone and say so in the report.", file=sys.stderr)
+            print("  another version. Fix the build, or run without --explode to accept the clone and say so in the report.", file=sys.stderr)
             return 2
+    for line in source_notes(know):
+        print(line, file=sys.stderr)
     pom = os.path.join(root, "pom.xml")
     jquery_declared = "library-theme-jquery" in read(pom) if os.path.isfile(pom) else False
     admin_files = walk(root, ADMIN, ".html") + walk(root, ADMIN, ".ftl")

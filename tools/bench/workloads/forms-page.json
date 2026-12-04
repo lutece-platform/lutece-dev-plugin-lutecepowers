@@ -1,0 +1,199 @@
+{
+  "name": "forms-page",
+  "description": "One forms step page of 10 text questions in one group, as the processes of one request: 10 entries (EntryTypeDefaultDisplayService), 10 questions, the group, the breadcrumb, the step, the XPage, then the frame (page path, header, tools menu, footer, frameset): 29 processes. The frame steps read many request values and run on a lenient model. The CSS and JavaScript link templates (LinksInclude) are left out.",
+  "steps": [
+    {
+      "template": "skin/plugins/forms/entries/fill_entry_type_text.html",
+      "model": {
+        "entry": {
+          "idEntry": 101,
+          "title": "Last name",
+          "mandatory": true,
+          "onlyDisplayInBack": false,
+          "helpMessage": "As written on your identity card",
+          "CSSClass": "col-12",
+          "fields": [
+            {
+              "idField": 1,
+              "code": "width",
+              "value": "0",
+              "title": ""
+            },
+            {
+              "idField": 2,
+              "code": "max_size",
+              "value": "80",
+              "title": ""
+            },
+            {
+              "idField": 3,
+              "code": "text_config",
+              "value": "",
+              "title": ""
+            },
+            {
+              "idField": 4,
+              "code": "confirm_field",
+              "value": "false",
+              "title": "Confirm"
+            },
+            {
+              "idField": 5,
+              "code": "placeholder",
+              "value": "Dupont",
+              "title": ""
+            },
+            {
+              "idField": 6,
+              "code": "autocomplete",
+              "value": "family-name",
+              "title": ""
+            }
+          ]
+        },
+        "is_completeness_bo": false,
+        "entry_iteration_number": "",
+        "list_responses": [],
+        "fields_list_by_id_entries": {}
+      },
+      "repeat": 10
+    },
+    {
+      "template": "skin/plugins/forms/composite_template/view_question.html",
+      "repeat": 10,
+      "model": {
+        "question": {
+          "id": 11,
+          "iterationNumber": 0,
+          "entry": {
+            "CSSClass": "col-12"
+          }
+        },
+        "questionContent": "<div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div>"
+      }
+    },
+    {
+      "template": "skin/plugins/forms/composite_template/view_group.html",
+      "model": {
+        "group": {
+          "id": 21,
+          "title": "Identity",
+          "iterationMin": 1,
+          "iterationMax": 1,
+          "iterationAddLabel": "Add",
+          "iterationRemoveLabel": "Remove",
+          "collapsible": false,
+          "description": ""
+        },
+        "groupContent": [
+          "<div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div>",
+          "<div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div>",
+          "<div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div>",
+          "<div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div>",
+          "<div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div>",
+          "<div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div>",
+          "<div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div>",
+          "<div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div>",
+          "<div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div>",
+          "<div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div>"
+        ],
+        "nbBaseChildren": 10,
+        "isIterable": false,
+        "id_group": 21
+      }
+    },
+    {
+      "template": "skin/plugins/forms/breadcrumb/vertical_breadcrumb.html",
+      "model": {
+        "list_steps": [
+          {
+            "title": "Identity"
+          },
+          {
+            "title": "Address"
+          },
+          {
+            "title": "Summary"
+          }
+        ]
+      }
+    },
+    {
+      "template": "skin/plugins/forms/composite_template/view_step.html",
+      "model": {
+        "step": {
+          "id": 31,
+          "idForm": 1,
+          "title": "Identity",
+          "initial": true,
+          "final": false
+        },
+        "form": {
+          "id": 1,
+          "labelFinalButton": "",
+          "displaySummary": false,
+          "backupEnabled": false
+        },
+        "stepContent": "<div class=\"step-group\"><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div></div>",
+        "token": "0123456789abcdef",
+        "display_captcha": false,
+        "current_step_index": 0
+      }
+    },
+    {
+      "template": "skin/plugins/forms/step_view.html",
+      "model": {
+        "form": {
+          "id": 1,
+          "title": "Contact",
+          "countResponses": false,
+          "backupEnabled": false,
+          "currentNumberResponse": 0
+        },
+        "stepContent": "<div class=\"step-content\"><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div></div>"
+      }
+    },
+    {
+      "template": "skin/site/page_path.html",
+      "lenient": true,
+      "model": {
+        "page_path": "Contact"
+      }
+    },
+    {
+      "template": "skin/site/page_header_internal.html",
+      "lenient": true,
+      "model": {
+        "page_id": 0,
+        "favourite": "",
+        "logoAlt": "Lutece"
+      }
+    },
+    {
+      "template": "skin/site/page_menu_tools.html",
+      "lenient": true,
+      "model": {}
+    },
+    {
+      "template": "skin/site/portal_footer.html",
+      "lenient": true,
+      "model": {}
+    },
+    {
+      "template": "skin/site/page_frameset.html",
+      "lenient": true,
+      "model": {
+        "page_name": "Contact",
+        "page_content": "<main><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div><div class=\"col-12\"><label class=\"form-label\" for=\"attribute101\">Last name</label><input type=\"text\" class=\"form-control\" name=\"attribute101\" id=\"attribute101\"></div></main>",
+        "base_url": "http://localhost:8080/lutece/",
+        "encoding": "UTF-8",
+        "page_id": 0,
+        "page_header": "<header></header>",
+        "page_footer": "<footer></footer>",
+        "page_path": "Contact",
+        "plugins_css_links": "",
+        "plugins_javascript_links": ""
+      }
+    }
+  ]
+}

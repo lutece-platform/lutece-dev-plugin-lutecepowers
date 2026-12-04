@@ -94,7 +94,7 @@ when every scenario is green.
 ## The seed lands on a running application
 
 `run.sh up` waits for the application to be **healthy**, then seeds. So anything the artefact cached from the
-tables while booting holds the state of an **empty** database — and a Lutece cache lives 1000 s by default
+tables while booting holds the state of an **empty** database — and a Lutece cache lives 3600 s by default
 (`lutece.cache.default.timeToLiveSeconds`), longer than most runs. It bites in a specific shape: a daemon that makes one pass shortly after boot, reading
 a list the cache has already frozen.
 

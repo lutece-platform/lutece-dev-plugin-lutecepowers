@@ -709,7 +709,7 @@ XPage page = getXPage( TEMPLATE, locale );
 - NEVER pass `_models.asMap()` to a method that writes into the map
 - If a helper method needs to add entries to the model, change its signature to accept `Models` (not `Map<String, Object>`)
 
-**CSRF:** with `securityTokenEnabled = true` on `@Controller`, the core generates the token for each view (`@View.securityTokenAction` or the view name), injects it into every `<form>` of the rendered page and validates every `@Action` POST. Remove `SecurityTokenService.MARK_TOKEN` puts and manual `validate()` calls (single source: `rules/web-bean.md`).
+**CSRF:** with `securityTokenEnabled = true` on `@Controller`, the core generates the token for each view (`@View.securityTokenAction` or the view name), injects it into every `<form method="post">` of the rendered page and validates every `@Action` POST. Remove `SecurityTokenService.MARK_TOKEN` puts and manual `validate()` calls (single source: `rules/web-bean.md`).
 
 **Helper method signatures — MUST be updated:**
 Every method in the class hierarchy that receives the model as `Map<String, Object>` and calls `put()` on it **must** be changed to accept `Models`. This includes abstract methods in base classes and their implementations in subclasses.
@@ -738,7 +738,7 @@ The `Models` interface supports `put(String, Object)` and `get(String)`, so most
 |---------|-----|-----|
 | **Producers** (replace Spring XML `<property>`) | `@ConfigProperty` on method parameters | The v8 pattern for building configured beans |
 | **CDI constructors** (immutable config) | `@ConfigProperty` on constructor parameters | Typed injection at construction |
-| **Casual reads** in a service/JspBean | `AppPropertiesService` | Core does this — simple, direct, works everywhere |
+| **Reads** in a CDI bean (service, JspBean) | `@ConfigProperty` | `AppPropertiesService` there is a reviewer WARN |
 | **Static context** (Home, utility, `static final`) | `AppPropertiesService` | No CDI injection available |
 | **Non-CDI class** (reflection-instantiated) | `AppPropertiesService` | `@ConfigProperty` will NOT be injected — field stays `null` |
 
@@ -918,6 +918,10 @@ public class MySearchIndexer implements SearchIndexer {
 }
 ```
 
+A document a `SearchIndexer` builds carries `SearchItem.FIELD_ROLE` (`Page.ROLE_NONE` when the resource has no role):
+with front-office authentication on, `LuceneSearchEngine` returns only the documents whose role is one of the user's
+or `none`, so a document without the field is never found.
+
 Common self-registration calls affected by this pattern:
 - `IndexationService.registerIndexer(this)`
 - `CacheService.registerCacheableService(this)`
@@ -990,6 +994,9 @@ public void initializedService( @Observes @Initialized( ApplicationScoped.class 
     }
 }
 ```
+
+Without a listener the user is deleted and the rows that reference it stay. A listener to read:
+`AdminUserAppointmentRemovalListener` of `gru-plugin-appointment`.
 
 The core registers its own listeners the same way, through an `@Inject` method taking the named service
 (`PageService.setRoleRemovalService`); a plugin uses the startup observer, since nothing may inject its bean (§22). The plugin's

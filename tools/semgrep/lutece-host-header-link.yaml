@@ -1,0 +1,38 @@
+rules:
+  - id: lutece-host-header-link
+    languages: [java]
+    severity: MEDIUM
+    message: >-
+      A link built from the request host reaches $SEND( ): when lutece.base.url is not set (commented out in the
+      default config.properties), getBaseUrl( request ) reads the Host header, so a forged request sends the mail
+      with a link to another site (password reset, validation token). Build mail links with
+      AppPathService.getTrustedBaseUrl( request ) (null: no trusted URL, do not send) or a plugin property.
+    metadata:
+      category: security
+      cwe: "CWE-640: Weak Password Recovery Mechanism for Forgotten Password"
+      confidence: MEDIUM
+      references:
+        - https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/07-Input_Validation_Testing/17-Testing_for_Host_Header_Injection
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: AppPathService.getBaseUrl(...)
+          - pattern: AppPathService.getProdUrl((HttpServletRequest $REQ))
+          - pattern: AppPathService.getAbsoluteUrl(...)
+          - pattern: ($REQ).getServerName()
+          - pattern: ($REQ).getRequestURL()
+          - pattern: ($REQ).getHeader("Host")
+          - pattern: ($REQ).getHeader("X-Forwarded-Host")
+    pattern-propagators:
+      - pattern: $TO.put($KEY, $FROM)
+        from: $FROM
+        to: $TO
+      - pattern: $TO.append($FROM)
+        from: $FROM
+        to: $TO
+    pattern-sinks:
+      - patterns:
+          - pattern: MailService.$SEND(...)
+          - metavariable-regex:
+              metavariable: $SEND
+              regex: ^send

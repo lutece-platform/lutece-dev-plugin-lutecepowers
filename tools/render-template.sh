@@ -3,7 +3,8 @@
 # Usage: render-template.sh [project_root] [template ...]
 #   template  path relative to webapp/WEB-INF/templates (default: every admin and skin template of the project)
 # Model: every variable a template reads is empty unless .migration/render/<path with / as _>.json defines it
-# ({"$date": "yyyy-MM-dd"} is a date, so ?date and ?is_date branches render)
+# ({"$date": "yyyy-MM-dd"} is a date, so ?date and ?is_date branches render; {"$markup": "<b>x</b>"} is HTML markup,
+# printed unescaped as an HtmlMarkup of the model is)
 # (a JSON object: strings, numbers, booleans, lists, nested objects); with a JSON model, the names the template itself
 # reads and the model does not define are listed, since they still render as present empty values (x?? is true).
 # Output goes to .migration/render/.

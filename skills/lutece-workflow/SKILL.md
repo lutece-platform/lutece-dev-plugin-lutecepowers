@@ -182,6 +182,26 @@ task.{name}.info.noConfig=No configuration found
 </dependencies>
 ```
 
+## Archiving the resources of the module
+
+The archive task of plugin-workflow (`ArchiveService.archiveResource`) calls **every** `IResourceArchiver` bean of
+the webapp for each resource it archives, whatever the resource type. An archiver returns at once when the resource
+is not its own, as `WorkflowFormsResourceArchiver` does:
+
+```java
+@Override
+public void archiveResource( ArchivalType archivalType, ResourceWorkflow resourceWorkflow )
+{
+    if ( !MyResource.RESOURCE_TYPE.equals( resourceWorkflow.getResourceType( ) ) )
+    {
+        return;
+    }
+    // delete or anonymize the resource
+}
+```
+
+Without the test, archiving a resource of another plugin deletes the module's resource that has the same id.
+
 ## Naming Conventions
 
 | Element | Pattern | Example |

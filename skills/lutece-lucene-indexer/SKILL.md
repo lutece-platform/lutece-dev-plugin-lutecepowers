@@ -143,6 +143,11 @@ public class LuceneEntitySearchFactory
 }
 ```
 
+Lucene allows one `IndexWriter` per index: every method of the service that opens one (full indexing, incremental
+indexing, the update of one document) holds the same lock, e.g. one `static final Object` and `synchronized`
+(plugin-blog `BlogSearchService`); otherwise the second writer fails on `write.lock`. Each writer is built with the
+configured `IndexWriterConfig` (merge policy, open mode), never a bare `new IndexWriterConfig( analyzer )` on one path.
+
 In `MyPlugin.init()`, log an error when `indexInWebapp` is true or `indexPath` is under `java.io.tmpdir` (copy `FormsPlugin.warnIfIndexPathIsNodeLocal()`): both are node-local and produce one diverging index per node.
 
 ## Step 4 — Daemon
@@ -278,6 +283,13 @@ CREATE INDEX idx_mia_id_document ON myplugin_indexer_action ( id_document );
 column named `index_name` as the forms `LockDAO` it copies expects.
 
 With the corresponding `IndexerAction` and `Lock` entities, DAOs and Homes in the `business/` package.
+
+## Searching User Text
+
+Parse the text a user types with the field's `QueryParser`; on `ParseException`, parse `QueryParser.escape( text )`
+instead, a literal search. Valid Lucene syntax (`foo*`, a quoted phrase) keeps its meaning, an unclosed quote or
+group never fails the search, and the raw text is never logged at ERROR (at most DEBUG, without the text). Model:
+plugin-forms LUT-34813, `LuceneFormSearchEngine.parseSearchedText`.
 
 ## Lucene Field Types
 

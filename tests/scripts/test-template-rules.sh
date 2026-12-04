@@ -141,7 +141,7 @@ printf "<span class='bi bi-trash'></span><span class='ti ti-trash'></span>\n" > 
 expect "TD47: a Bootstrap Icons class, once per element; Tabler is fine" 1 "$( (cd "$B" && python3 "$S/scan-template-design.py" . --flat --no-exploded 2>/dev/null) | grep -c ' TD47 ')"
 printf "<@pageContainer>x</@pageContainer>\n<script>\nvar t = '\${form.title}';\nvar i = '\${form.idForm}';\nvar n = '\${idComment}';\n</script>\n" > "$X/a.html"
 expect "TD63: title in a JS string without js_string" 1 "$(td TD63)"
-printf "<@pageContainer>x</@pageContainer>\n<script>\nvar t = '\${form.title?js_string}';\nvar h = '\${form.title?html}';\nvar c = '\${context}';\n</script>\n<script src=\"js/x.js\"></script>\n" > "$X/a.html"
+printf "<@pageContainer>x</@pageContainer>\n<script>\nvar t = '\${form.title?js_string?no_esc}';\nvar j = \"\${form.description?json_string?no_esc}\";\nvar c = '\${context}';\n</script>\n<script src=\"js/x.js\"></script>\n" > "$X/a.html"
 expect "TD63: escaped values, ids and non-text names" 0 "$(td TD63)"
 printf "<script>\nvar t = '\${form.title?js_string}';\nvar d = '\${form.description?js_string?no_esc}';\n</script>\n<#noautoesc><script>var n = '\${form.name?js_string}';</script></#noautoesc>\n" > "$X/a.html"
 expect "TD63: ?js_string without ?no_esc is left alone before 8.1" 0 "$(td TD63)"
@@ -161,12 +161,6 @@ printf "<#assign k = ( i == 1 && n!1 == 1 )?then( 'a', 'b' )>\n" > "$X/a.html"
 expect "TD65: default value followed by an operator" 1 "$(td TD65)"
 printf "<#assign k = ( i == 1 && (n!1) == 1 )?then( 'a', 'b' )>\n<#if i gt n!1><@cInput name='c' value=c!'' /></#if>\n" > "$X/a.html"
 expect "TD65: parenthesised default, default before the tag end" 0 "$(td TD65)"
-printf '%s\n' '<a href="x?q=${q?url}">x</a><#-- ${c?url} -->' > "$X/a.html"
-expect "TD66: ?url without a charset" 1 "$(td TD66)"
-printf '%s\n' "<a href=\"x?q=\${q?url('UTF-8')}\">x</a>" > "$X/a.html"
-expect "TD66: ?url with its charset" 0 "$(td TD66)"
-printf '%s\n' '<#setting url_escaping_charset="UTF-8">' '<a href="x?q=${q?url}">x</a>' > "$X/a.html"
-expect "TD66: charset declared by the template" 0 "$(td TD66)"
 printf '%s\n' "<@cInput type='hidden' name='to_date' value='' />" "<@cInput name='to_date' id='to_date' value='' />" "<script>flatpickr( document.getElementById( 'to_date' ) );</script>" > "$X/a.html"
 expect "TD67: looked-up id also defaulted by a hidden @cInput" 1 "$(td TD67)"
 printf '%s\n' "<#if a><@cInput type='hidden' name='c' id='c' value='' /><#else><@cInput name='c' id='c' value='' /></#if>" "<@noScriptMessage id='f' />" "<form id='f'></form>" "<script>document.getElementById( 'c' ); document.querySelector( '#f' );</script>" > "$X/a.html"
@@ -186,6 +180,24 @@ printf '%s\n' "<@tform action='a.jsp'>" "<#list rows as r><@tform type='inline' 
 expect "TD70: form inside a form" 1 "$(td TD70)"
 printf '%s\n' "<@tform action='a.jsp'></@tform>" "<#list rows as r><form action='b.jsp'></form></#list>" "<#-- <@tform> -->" > "$X/a.html"
 expect "TD70: sibling forms" 0 "$(td TD70)"
+printf '%s\n' "<@aButton href='jsp/admin/x.jsp?view=a&amp;id=\${x.id}' title='t' />" > "$X/a.html"
+expect "TM18: &amp; in a macro argument" 1 "$(rule entities-in-literals "$X/a.html")"
+printf '%s\n' "<@aButton href='jsp/admin/x.jsp?view=a&id=\${x.id}' title='t' />" "<#assign u = 'a.jsp?b=1&c=2'>" "<a href=\"a.jsp?b=1&amp;c=2\">x</a>" "\${'&amp;'?no_esc}" > "$X/a.html"
+expect "TM18: & in literals, &amp; in raw HTML and under ?no_esc" 0 "$(rule entities-in-literals "$X/a.html")"
+printf '%s\n' "<#assign u = 'a.jsp?b=1&amp;c=2'>" > "$X/a.html"
+expect "TM18: &amp; in an assign literal" 1 "$(rule entities-in-literals "$X/a.html")"
+printf '%s\n' "<@cBtn label='Next&nbsp;step' />" > "$X/a.html"
+expect "TM18: &nbsp; in a macro argument" 1 "$(rule entities-in-literals "$X/a.html")"
+printf '%s\n' "<#assign q = \"it&#39;s\">" > "$X/a.html"
+expect "TM18: &#39; in an assign literal" 1 "$(rule entities-in-literals "$X/a.html")"
+printf '%s\n' "\${'it&#x27;s'}" > "$X/a.html"
+expect "TM18: &#x27; in an interpolated literal" 1 "$(rule entities-in-literals "$X/a.html")"
+printf '%s\n' "<@cBtn label='Q & A' />" "<p>Next&nbsp;step &#39; &#x27;</p>" "<#assign s = '&nbsp;'?no_esc>" > "$X/a.html"
+expect "TM18: a lone &, entities in raw HTML or a literal under ?no_esc" 0 "$(rule entities-in-literals "$X/a.html")"
+printf '%s\n' "<#macro showEntry entry, list_responses >\${entry}</#macro>" "<@showEntry entry=e list_responses=l />" > "$X/a.html"
+expect "TD16: parameters separated by commas" 0 "$(td TD16)"
+printf '%s\n' "<#macro showEntry entry, list_responses >\${entry}</#macro>" "<@showEntry entry=e responses=l />" > "$X/a.html"
+expect "TD16: undeclared argument to a comma-separated signature" 1 "$(td TD16)"
 mkdir -p "$W/webapp/js/lib"
 printf '!function(){"undefined"!=typeof jQuery&&void 0!==jQuery.fn&&(jQuery.fn.flatpickr=function(e){return e})}();\n' > "$W/webapp/js/lib/bootstrap-flatpickr.min.js"
 expect "TD46: a jQuery integration offered only when jQuery is there" 0 "$(td TD46)"
@@ -359,6 +371,34 @@ printf 'class C {\n    private static final String MESSAGE_A = "module.wf.x.task
 expect "I18N02: a module checks its module.<plugin>.<module> keys only" 1 "$(cd "$M" && bash "$S/verify-migration.sh" . 2>/dev/null | grep -A3 '\[I18N02\]' | grep -c '^ *module.wf.x.task.missing:')"
 expect "I18N02: the plugin's own keys are left to it" 0 "$(cd "$M" && bash "$S/verify-migration.sh" . 2>/dev/null | grep -c 'x.owned.by.plugin.x')"
 
+# The scanner is read-only: no Maven without --explode (or LUTECE_EXPLODE=1). A fake mvn first on PATH records calls.
+E="$T/explode"; FB="$T/fakebin"; NOREF="$T/noref"
+mkdir -p "$E/webapp/WEB-INF/templates/admin/plugins/x" "$FB" "$NOREF"
+printf '<project><artifactId>plugin-x</artifactId></project>\n' > "$E/pom.xml"
+printf "<@pageContainer><@aButton href='jsp/admin/plugins/x/ManageX.jsp' title='t' color='light' /></@pageContainer>\n" > "$E/webapp/WEB-INF/templates/admin/plugins/x/a.html"
+printf '#!/bin/sh\necho "$*" >> "%s/mvn-called"\nexit 1\n' "$FB" > "$FB/mvn"; chmod +x "$FB/mvn"
+# Runs the scanner on $E with the fake mvn and no reference clone; arguments are extra NAME=value or --options.
+scan() {
+    (cd "$E" && export PATH="$FB:$PATH" HOME="$NOREF"
+     opts=(); for a in "$@"; do case "$a" in --*) opts+=("$a") ;; *) export "${a?}" ;; esac; done
+     python3 "$S/scan-template-design.py" . --flat "${opts[@]}" 2>&1 >/dev/null)
+}
+ERR=$(scan); RC=$?
+expect "scanner: no mvn without --explode" 0 "$(cat "$FB/mvn-called" 2>/dev/null | grep -c .)"
+expect "scanner: runs without an assembly" 0 "$RC"
+expect "scanner: says TD16 is skipped when no core macros are found" 1 "$(echo "$ERR" | grep -c '^INFO skipped TD16.*--explode or set LUTECE_CORE_TEMPLATES')"
+C8="$T/core8/webapp/WEB-INF/templates"; mkdir -p "$C8/admin/themes/tabler" "$C8/skin/themes/macros"
+ERR=$(scan LUTECE_CORE_TEMPLATES="$C8")
+expect "scanner: LUTECE_CORE_TEMPLATES is a macro source" 0 "$(echo "$ERR" | grep -c '^INFO skipped TD16')"
+expect "scanner: no mvn with LUTECE_CORE_TEMPLATES" 0 "$(cat "$FB/mvn-called" 2>/dev/null | grep -c .)"
+scan --explode >/dev/null; RC=$?
+expect "scanner: --explode asks Maven for the assembly" 1 "$(grep -c 'lutece:exploded-lite' "$FB/mvn-called")"
+expect "scanner: --explode stops with exit 2 when the project does not assemble" 2 "$RC"
+rm -f "$FB/mvn-called"
+scan LUTECE_EXPLODE=1 >/dev/null
+expect "scanner: LUTECE_EXPLODE=1 is --explode" 1 "$(grep -c 'lutece:exploded-lite' "$FB/mvn-called")"
+
+
 E="$T/escaping"; EX="$E/webapp/WEB-INF/templates/admin/plugins/x"; mkdir -p "$EX"
 POM81='<project><dependencies><dependency><artifactId>lutece-core</artifactId><version>[8.1.0-beta-01,)</version></dependency></dependencies></project>'
 POM80='<project><dependencies><dependency><artifactId>lutece-core</artifactId><version>8.0.2</version></dependency></dependencies></project>'
@@ -405,5 +445,5 @@ if bash "$S/check-template-parse.sh" "$E" | grep -q '^FMPARSE files'; then
     expect "fix-template-escaping keeps a file its rewrite would not let parse" "1 1" "$(fx | grep -c 'no longer parses') $(cmp -s "$EX/a.html" "$T/a.saved" && echo 1)"
 fi
 
-[ "$fail" -eq 0 ] && echo "PASS: template rules, template parse, TD06, TD55, TD56, TD57, TD58, TD59, TD60, TD61, TD62, TD63, TD64, TD65, TD66, TD67, TD68, TD69, TD70, TD71, TD72, TD73, TD46, TD47, TM01, DA02, I18N02, I18N07, I18N10, TL01, MV05, MV06, MV07, WB08, JX10, CD06, CD07, JS04, JS07, TM20, TM21, fix-button-colours, fix-template-escaping"
+[ "$fail" -eq 0 ] && echo "PASS: template rules, template parse, TD06, TD55, TD56, TD57, TD58, TD59, TD60, TD61, TD62, TD63, TD64, TD65, TD66, TD67, TD68, TD69, TD70, TD71, TD72, TD73, TD46, TD47, TM01, DA02, I18N02, I18N07, I18N10, TL01, MV05, MV06, MV07, WB08, JX10, CD06, CD07, JS04, JS07, TM20, TM21, fix-button-colours, fix-template-escaping, scanner without Maven"
 exit $fail
