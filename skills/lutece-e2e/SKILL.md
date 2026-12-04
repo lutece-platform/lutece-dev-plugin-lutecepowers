@@ -62,8 +62,8 @@ Read these only when the case applies — none is needed for a plain bench.
   The v7 data is proven kept by a witness row of `seed7-*.sql` asserted with the `v7_witness` step: exactly 1 on a
   database born in v7 (the core changeset 7.9.9-8.0.0 in `DATABASECHANGELOG`), exactly 0 on a fresh install, against a
   value written in the query.
-- **External systems** (CAS, OIDC, identity store, notifygru, ANTS, CRM, TIPI, Solr, Elasticsearch) and **running
-  against a deployed instance** (`external`): [reference/external-systems.md](reference/external-systems.md).
+- **External systems** (CAS, OIDC, identity store, notifygru, ANTS, CRM, TIPI, Solr, Elasticsearch):
+  [reference/external-systems.md](reference/external-systems.md). A run against an instance deployed elsewhere is not supported.
 - **Scope of a plugin bench** — what extra artefacts to assemble (`E2E_PLUGINS`, `E2E_ENABLE`), front-office
   coverage, how the mechanics measure: [reference/scope.md](reference/scope.md). Read at PHASE 1.
 - **How the shared bench works and why each choice**: [reference/DESIGN.md](reference/DESIGN.md).

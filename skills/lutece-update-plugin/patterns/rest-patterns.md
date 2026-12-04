@@ -24,9 +24,9 @@ public class MyRestConfig extends ResourceConfig {
     }
 }
 
-// AFTER (v8) - Standard JAX-RS Application
-@ApplicationPath("/rest/")
-public class MyRestApplication extends Application { }
+// AFTER (v8) - no Application in the plugin: plugin-rest mounts the only one, at /rest/ (rules/rest-resource.md).
+// Delete the ResourceConfig subclass; the exception mapper becomes a @Provider class, the resources keep
+// @Path( RestConstants.BASE_PATH + PLUGIN_NAME ).
 ```
 
 ### `RestConstants.BASE_PATH` moved, and it silently breaks hand-built URLs

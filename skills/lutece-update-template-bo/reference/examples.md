@@ -49,7 +49,7 @@ Complete templates to copy from. Each one is a real page shape, not a fragment.
 				</@manageFeatureItem>
 				</#list>
 			</@manageFeature>
-			<@paginationAdmin paginator=paginator combo=1 />
+			<#if paginator?? && ( paginator.pagesCount gt 1 || paginator.itemsCount gt 10 )><@paginationAdmin paginator=paginator combo=1 /></#if>
 		<#else>
 			<@empty title='#i18n{plugin.manage_items.noResult}' subtitle=' ' />
 		</#if>
@@ -84,7 +84,7 @@ Several data columns per row and no edit/delete action: `@table`. Rows that are 
 				</@tr>
 				</#list>
 			</@table>
-			<@paginationAdmin paginator=paginator combo=1 />
+			<#if paginator?? && ( paginator.pagesCount gt 1 || paginator.itemsCount gt 10 )><@paginationAdmin paginator=paginator combo=1 /></#if>
 		<#else>
 			<@empty title='#i18n{plugin.manage_data.noResult}' subtitle=' ' />
 		</#if>
@@ -255,7 +255,7 @@ Tabs that navigate to JSPs: `href='jsp/admin/...'` (no `#`, no `@tabPanel`).
 					</#list>
 				</@manageFeature>
 			</@tform>
-			<#if item_list?size gte 10><@paginationAdmin paginator=paginator combo=1 /></#if>
+			<#if paginator?? && ( paginator.pagesCount gt 1 || paginator.itemsCount gt 10 )><@paginationAdmin paginator=paginator combo=1 /></#if>
 		<#else>
 			<#if permission_create>
 				<@empty title='#i18n{plugin.manage_items.noResult}' iconName='inbox-off' subtitle='#i18n{plugin.manage_items.help}' actionTitle='#i18n{plugin.manage_items.buttonAdd}' actionUrl='jsp/admin/plugins/myplugin/ManageItems.jsp?view=createItem' />

@@ -198,5 +198,5 @@ If the clone is missing, the theme also ships in any assembled site under
 - **Do not keep a separate `<figcaption>`** — use the `caption` parameter of `<@cFigure>`
 - **Do not use `<@cBtn>` for clickable cards** — use `<@cLink class='ma-card' label=''>` when it is a clickable area not styled as a button
 - **Do not keep duplicated/dead code** during the migration — re-read the result to spot buggy copy-paste and unnecessary `<!-- ... -->` comments
-- **NEVER keep jQuery** in a migrated template (`$(...)`, `jQuery(...)`, `.on()`, `.addClass()`, `.animate()`, `$(document).ready()`, etc.) — the theme does not load jQuery, the code would crash at runtime. Always rewrite in vanilla JS (see the dedicated section)
+- **jQuery** in a migrated template (`$(...)`, `jQuery(...)`, `.on()`, `$(document).ready()`…): keep, port or report it as `rules/template-front-office.md` § JavaScript decides (the theme loads jQuery only with `library-theme-jquery`); the port uses the table of `reference/patterns.md`
 

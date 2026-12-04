@@ -42,14 +42,15 @@ public class Task{Name} extends SimpleTask
     private IResourceHistoryService _resourceHistoryService;
 
     @Override
-    public void processTask( int nIdResourceHistory, HttpServletRequest request, Locale locale, User user )
+    public boolean processTaskWithResult( int nIdResource, String strResourceType, int nIdResourceHistory, HttpServletRequest request,
+            Locale locale, User user )
     {
         ResourceHistory resourceHistory = _resourceHistoryService.findByPrimaryKey( nIdResourceHistory );
         Task{Name}Config config = _taskConfigService.findByPrimaryKey( this.getId( ) );
 
-        // Business logic here
-        // resourceHistory.getIdResource() = entity ID
-        // resourceHistory.getResourceType() = resource type
+        // Business logic here (nIdResource, strResourceType)
+
+        return true;
     }
 
     @Override
@@ -67,7 +68,7 @@ public class Task{Name} extends SimpleTask
 }
 ```
 
-`ITask` signatures (library-workflow-core `ITask.java`): the 3-arg `processTask( int, HttpServletRequest, Locale )` is `@Deprecated`; override the 4-arg one with `fr.paris.lutece.api.user.User`.
+`ITask` signatures (library-workflow-core `ITask.java`): both `processTask` overloads and the 4-arg `processTaskWithResult` are `@Deprecated`; a task overrides the 6-arg `processTaskWithResult` and returns `true` unless it chooses the alternative state.
 
 ### Task with Result (conditional branching)
 

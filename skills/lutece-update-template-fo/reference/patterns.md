@@ -252,10 +252,10 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
   ```freemarker
   <@cStepNext step='3' title='#i18n{...}' />
   ```
-- **Never** inline a FreeMarker condition in the `title` parameter of the `cStep*` macros — use an `<#assign>` variable defined **inside `<@cTpl>`** (just after line 1) and pass it without quotes:
+- **Never** inline a FreeMarker condition in the `title` parameter of the `cStep*` macros — use an expression `<#assign>` defined **inside `<@cTpl>`** (just after line 1) and pass it without quotes. Never a captured block: the macro runs `?replace` on its title, which fails on markup (`rules/freemarker-escaping.md`):
   ```freemarker
   <@cTpl>
-  <#assign stepFormTitle><#if form.title != "">${form.title}<#else>#i18n{...default}</#if></#assign>
+  <#assign stepFormTitle = ( form.title != '' )?then( form.title, '#i18n{...default}' )>
   <@cStepDone step='1' title=stepFormTitle idx=0>
       ...
   </@cStepDone>
@@ -280,7 +280,7 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
 ### cInput hidden - Empty class
 - `class=''` on hidden inputs prevents the default `form-control` class; a hidden input is not displayed, so this is cosmetic and optional:
   ```freemarker
-  <@cInput type='hidden' name='token' value='${token}' class='' />
+  <@cInput type='hidden' name='page' value='myplugin' class='' />
   ```
 
 ### cFieldset - Replacing fieldset/legend
@@ -375,7 +375,6 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
   <@cInline class='bl-marker' params={'data-id': '1'} />
   <@cInline type='time' params={'datetime': updateDateIso}>${blog.updateDate?string('d MMMM yyyy')}</@cInline>
   ```
-- `datetime` is not an allowed `params` name: write the element, `<time datetime="${updateDateIso}">${blog.updateDate?string('d MMMM yyyy')}</time>`
 
 ### cFigure - Figures with caption
 - Replaces `<figure>` + `<figcaption>` in a single call via the `caption` parameter
@@ -418,8 +417,8 @@ Rules that apply to one macro or one situation. The cross-cutting rules are in S
   ```
 - The JS can then do `document.getElementById('bl-toc')` and `appendChild(li)` normally.
 
-### jQuery → Vanilla JS - Mandatory conversion
-**The theme does not load jQuery** (`page_frameset.html`, optional `library-theme-jquery` only). Any JavaScript using `$(...)`, `jQuery(...)` or jQuery plugins must be **systematically** rewritten in vanilla JS when migrating a template — it is non-negotiable, otherwise the code breaks at runtime. Code depending on a jQuery plugin (DataTables, Select2, jQuery UI…) needs a manual port to a vanilla equivalent or a core macro; flag it to the user.
+### jQuery → Vanilla JS
+**The theme loads jQuery only when the project declares `library-theme-jquery`** (`page_frameset.html`). Whether the calls are kept, ported or turn into a pom dependency is decided by `rules/template-front-office.md` § JavaScript; this table is the port.
 
 Standard mapping of the most common jQuery operations:
 

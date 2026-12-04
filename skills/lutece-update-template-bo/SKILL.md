@@ -156,7 +156,7 @@ Rule: `rules/template-back-office.md` § List Layout. `@manageFeature` for entit
 ### @paginationAdmin - Pagination
 - Always place after the `<@table>` or `<@manageFeature>`
 - `combo=1` to show the selector of the number of items per page
-- Condition the display on the number of items: `<#if list?size gte 10><@paginationAdmin ... /></#if>`
+- Condition the display on the paginator, as the core does (`admin/rbac/manage_roles.html`): `<#if paginator?? && ( paginator.pagesCount gt 1 || paginator.itemsCount gt 10 )>`; `list?size` counts the current page only, the last page would lose its navigation
 
 ### @columns - Responsive grid
 - Use the named parameters: `<@columns sm=9>`, `<@columns md=6 lg=4>`

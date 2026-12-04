@@ -47,10 +47,10 @@ The changeset-line form is the only one valid on both lines of version.
 `SqlPathInfo.getFullPluginName()` builds the component name from the directory under `sql/plugins/`, plus the one under `modules/`. It must equal the plugin `<name>` exactly, otherwise:
 
 ```
-LiquibaseRunner. No plugin metadata for accessrules
+LiquibaseRunner. SQL file sql/plugins/accessrules/... resolves to component 'accessrules' which is not declared by any plugin descriptor : file NOT included
 ```
 
-and `core.plugins.status.<name>.version` is **never written**. `TestIncludeAllFilter` then evaluates `alreadyInstalledVersion == null` at every startup, includes creation scripts only and **discards every `update_*` script** — the plugin's schema migrations can never run again.
+and none of its files is given to Liquibase, creation scripts included: with `liquibase.safeRun=true` (the default) the startup stops; with `false` the plugin's schema is never created nor migrated.
 
 ## A Lutece 7 database installed with Ant
 
@@ -105,7 +105,7 @@ Also align the `PLUGIN_NAME` constant and every `PluginService.getPlugin("…")`
 | Directive present but changeset still replayed | directive in the file header, on liquibase 5 | move it to the `changeset` line |
 | `ValidationFailedException`, `1 changesets check sum`, webapp down | content of an already-shipped changeset was edited while the file was still included | append a new changeset rather than editing — see `sql-liquibase.md` |
 | Module shows up as **not installed** after a plugin rename | `core.plugins.status.<old>.installed` not migrated | pre-execution migration script above |
-| `No plugin metadata for <x>` | SQL directory name ≠ plugin `<name>` | rename the directory, apply this rule |
+| `resolves to component '<x>' which is not declared by any plugin descriptor : file NOT included` | SQL directory name ≠ plugin `<name>` | rename the directory, apply this rule |
 
 ## How to verify
 
@@ -125,7 +125,7 @@ done
 
 The two counts must match on every file of a renamed directory.
 
-After the first startup: no more `No plugin metadata`, the `.version` key present, and the former changesets reported as `Previously run` — not `Run`.
+After the first startup: no more `not declared by any plugin descriptor`, the `.version` key present, and the former changesets reported as `Previously run` — not `Run`.
 
 ## Note on `-- preconditions onFail:MARK_RAN onError:WARN`
 

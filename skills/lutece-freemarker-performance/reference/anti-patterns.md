@@ -52,8 +52,8 @@ variant of a template file is never found.
 and ([`DefaultObjectWrapper.setUseAdaptersForContainers`](https://freemarker.apache.org/docs/api/freemarker/template/DefaultObjectWrapper.html#setUseAdaptersForContainers(boolean))):
 > Copying approach: `SimpleHash`, `SimpleSequence`
 
-library-freemarker builds `Configuration( VERSION_2_3_0 )` (2.3.28 only with `acceptIncompatibleImprovements`) and sets
-no object wrapper: with 2.3.0 the default wrapper copies each `Map` and `List` of the model when the template reads
-it. A smaller model is the plugin-side fix.
+library-freemarker builds its `Configuration` at `VERSION_2_3_35` (`AbstractFreeMarkerTemplateService`) and sets no
+object wrapper: from 2.3.22 the default wrapper wraps `Map` and `List` through adapters, without copying them. A large
+model costs a wrapper per value read; a smaller model is still the plugin-side fix.
 
 **`?eval`**: the 2.3.35 source (`BuiltInsForStringsMisc.evalBI`) builds a new `FMParser` at each evaluation.

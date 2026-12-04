@@ -45,7 +45,7 @@ scope and dependencies through `CDI.current( ).select( … )`. Interval in prope
 
 ## Events
 
-Fire with `CDI.current( ).getBeanManager( ).getEvent( ).fire( … )` or `.fireAsync( … )`, qualified with
+Fire with `@Inject Event<X> _event` then `_event.fire( … )` or `.fireAsync( … )` in a bean (`CDI.current( ).getBeanManager( ).getEvent( )` in static code only), qualified with
 `.select( new TypeQualifier( EventAction.CREATE ) )`; observe with `@Observes` / `@ObservesAsync`. Core resource
 events: `fr.paris.lutece.portal.business.event.ResourceEvent` (`getIdResource( )`, `getTypeResource( )`). Several
 implementations of one interface: `CDI.current( ).select( IProvider.class ).stream( )`.

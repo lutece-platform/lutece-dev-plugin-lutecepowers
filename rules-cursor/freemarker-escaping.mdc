@@ -28,7 +28,7 @@ of the contract.
 |---|---|---|
 | Attribute value | `title="${x}"`, always quoted | `title=${x}`: a space or `=` in the data adds an attribute |
 | URL parameter | `href="page.jsp?id=${x?url}"` | `${x}` alone in a query string |
-| CSS `url()` | `style="background-image:url('${cssUrl(x)}')"` | any other data in `style` or `<style>`: use a class |
+| CSS `url()` | `style="background-image:url('${cssUrl(x)}')"` | a number in a style property (`${n?c}`); any other data in `style` or `<style>`: use a class |
 | Number in a script or an attribute | `${n?c}`; `${n?number?c}` when the value may be a string (a request parameter, a `List<String>` from Java) | `${n}`: the decimal separator follows the locale; `${s?c}` on a string writes a quoted `"0"` |
 | JSON for a script | a JSON endpoint, or `data-x="${json}"` read with `JSON.parse( el.dataset.x )` | a JSON string written in `<script>` with `?no_esc` |
 | HTML comment, `<style>` body, tag or attribute name | no data | |
@@ -140,6 +140,7 @@ No template writes an `on*` attribute or a `javascript:` URL, in HTML or in `par
 | `data-lutece-action="back"` | a link | goes back in the history when the previous page is on the site, else follows its `href` |
 | `data-lutece-action="close"` | a link or a button | closes the window (a popup) |
 | `data-lutece-action="hide-parent"` | a button | hides its parent element (a dismissible badge) |
+| `data-lutece-action="skip"` | a link whose `href` is `#id` | moves the focus to that element of the page |
 | `data-lutece-action="submit"` | a form field | submits its form when the value changes |
 | `data-lutece-confirm="message"` | a link or a button | asks the message, cancels the click when refused |
 | `data-lutece-fallback-src="url"` | an image | shows this relative URL when the image cannot load |

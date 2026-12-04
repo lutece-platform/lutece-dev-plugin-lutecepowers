@@ -738,7 +738,7 @@ The `Models` interface supports `put(String, Object)` and `get(String)`, so most
 |---------|-----|-----|
 | **Producers** (replace Spring XML `<property>`) | `@ConfigProperty` on method parameters | The v8 pattern for building configured beans |
 | **CDI constructors** (immutable config) | `@ConfigProperty` on constructor parameters | Typed injection at construction |
-| **Casual reads** in a service/JspBean | `AppPropertiesService` | Core does this — simple, direct, works everywhere |
+| **Reads** in a CDI bean (service, JspBean) | `@ConfigProperty` | `AppPropertiesService` there is a reviewer WARN |
 | **Static context** (Home, utility, `static final`) | `AppPropertiesService` | No CDI injection available |
 | **Non-CDI class** (reflection-instantiated) | `AppPropertiesService` | `@ConfigProperty` will NOT be injected — field stays `null` |
 

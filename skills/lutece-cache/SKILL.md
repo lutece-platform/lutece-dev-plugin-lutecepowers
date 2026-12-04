@@ -129,7 +129,8 @@ public class EntityService
             }
         }
 
-        return entity;
+        // the cached instance is shared by every request: return a deep copy
+        return ( entity != null ) ? new Entity( entity ) : null;
     }
 
     public Entity update( Entity entity )
@@ -182,7 +183,9 @@ public class EntityHome
                 _cacheService.put( strCacheKey, entity );
             }
         }
-        return entity;
+
+        // the cached instance is shared by every request: return a deep copy
+        return ( entity != null ) ? new Entity( entity ) : null;
     }
 }
 ```
@@ -202,7 +205,7 @@ public class EntityCacheService extends AbstractCacheableService<String, Object>
 
     public void onResourceEvent( @Observes ResourceEvent event )
     {
-        if ( isCacheEnable( ) && "MYPLUGIN_ENTITY".equals( event.getTypeResource( ) ) )
+        if ( "MYPLUGIN_ENTITY".equals( event.getTypeResource( ) ) )
         {
             resetCache( );
         }
@@ -210,12 +213,14 @@ public class EntityCacheService extends AbstractCacheableService<String, Object>
 }
 ```
 
+An invalidation is never conditioned on `isCacheEnable( )`: a cache disabled on this instance still forwards its removals to the shared cache of the other instances (`AbstractCacheableService.openCache`).
+
 For finer-grained invalidation (remove specific key instead of full reset):
 
 ```java
 public void onResourceEvent( @Observes ResourceEvent event )
 {
-    if ( isCacheEnable( ) && "MYPLUGIN_ENTITY".equals( event.getTypeResource( ) ) )
+    if ( "MYPLUGIN_ENTITY".equals( event.getTypeResource( ) ) )
     {
         String strId = event.getIdResource( );
 
@@ -265,11 +270,11 @@ Use sparingly — only for caches that are expensive to rebuild (e.g., configura
 Cache behavior can be tuned via `caches.properties` or datastore:
 
 ```properties
-# Default settings (apply to all caches without specific config)
-lutece.cache.default.maxElementsInMemory=1000
+# Defaults of the core (caches.properties), for every cache without its own settings
+lutece.cache.default.maxElementsInMemory=10000
 lutece.cache.default.eternal=false
-lutece.cache.default.timeToIdleSeconds=1000
-lutece.cache.default.timeToLiveSeconds=1000
+lutece.cache.default.timeToIdleSeconds=0
+lutece.cache.default.timeToLiveSeconds=3600
 
 # Per-cache override
 core.cache.status.myplugin.entityCacheService.eternal=true

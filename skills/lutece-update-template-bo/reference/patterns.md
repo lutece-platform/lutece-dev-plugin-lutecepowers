@@ -115,10 +115,10 @@ template are in SKILL.md.
   ```freemarker
   <@manageFeatureItemColumn align='end'>
       <@button id='item-actions-${item.id}' dropdownMenu=true title='#i18n{portal.util.labelActions}' hideTitle=['all'] buttonIcon='dots-vertical'>
-          <@li><@link class='dropdown-item' href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=modifyItem&amp;id=${item.id}' label='#i18n{portal.util.labelModify}' /></@li>
-          <@li><@link class='dropdown-item' href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=composeItem&amp;id=${item.id}' label='#i18n{...labelCompose}' /></@li>
-          <@li><@link class='dropdown-item' href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=confirmCopyItem&amp;id=${item.id}' label='#i18n{...labelCopy}' /></@li>
-          <@li><@link class='dropdown-item text-danger' href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=confirmRemoveItem&amp;id=${item.id}' label='#i18n{portal.util.labelDelete}' /></@li>
+          <@li><@link class='dropdown-item' href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=modifyItem&id=${item.id}' label='#i18n{portal.util.labelModify}' /></@li>
+          <@li><@link class='dropdown-item' href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=composeItem&id=${item.id}' label='#i18n{...labelCompose}' /></@li>
+          <@li><@link class='dropdown-item' href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=confirmCopyItem&id=${item.id}' label='#i18n{...labelCopy}' /></@li>
+          <@li><@link class='dropdown-item text-danger' href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=confirmRemoveItem&id=${item.id}' label='#i18n{portal.util.labelDelete}' /></@li>
       </@button>
   </@manageFeatureItemColumn>
   ```

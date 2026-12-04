@@ -79,8 +79,8 @@ user or a role from it; a visibility or role check answers for an anonymous visi
 
 ## Events (CDI)
 
-- Fire synchronous: `CDI.current().getBeanManager().getEvent().fire(new MyEvent(...))` — triggers `@Observes` observers
-- Fire asynchronous: `CDI.current().getBeanManager().getEvent().fireAsync(new MyEvent(...))` — triggers `@ObservesAsync` observers
+- Fire synchronous: `_event.fire( new MyEvent( ... ) )` on an `@Inject Event<MyEvent> _event` in a bean, `CDI.current( ).getBeanManager( ).getEvent( ).fire( ... )` in static code only — triggers `@Observes` observers
+- Fire asynchronous: `fireAsync( ... )` on the same objects — triggers `@ObservesAsync` observers
 - With qualifier: `.select(new TypeQualifier(EventAction.CREATE)).fire(event)` or `.fireAsync(event)`
 - Observe sync: `public void onEvent(@Observes MyEvent event) { }`
 - Observe async: `public void onEvent(@ObservesAsync MyEvent event) { }`
