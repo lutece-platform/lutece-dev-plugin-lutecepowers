@@ -39,9 +39,7 @@ The procedure that works, played on a copy of the production database before any
    then optional. Exactly one start in migration mode, on one replica, liveness restarts off: a second one finds the
    versions of the war recorded, marks every script up to them as executed, and step 4 runs nothing.
 4. Play `takeover-1-core.sql` (the core back to its v7 version, every component marked newer than any script), start
-   normally: only the core upgrades run. The pages may fail, the components are still v7. Stop it. The core v7 → v8
-   script `update_db_lutece_core-7.9.9-8.0.0.sql` creates a table with `ENGINE=MyISAM`: on PostgreSQL and HSQLDB this
-   step fails until the core fixes it (LUT-35970).
+   normally: only the core upgrades run. The pages may fail, the components are still v7. Stop it.
 5. Play `takeover-2-components.sql` (each component back to the version the v7 site had installed, the keys of a
    renamed component moved to its new name, the version of a new component and of a theme removed so that their
    create and init scripts run), start normally: the component upgrades run on the v8 core schema.
