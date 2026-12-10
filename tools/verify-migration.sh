@@ -3,8 +3,6 @@
 # Usage: bash verify-migration.sh [project_root] [--json]
 # Exit code: 0 if all PASS, 1 if any FAIL
 # --json flag: output JSON instead of colored text (writes to .migration/verify-latest.json)
-# LUTECE_EXPLODE=0: never run Maven to assemble the project (lutece-check.sh sets it); TM08 and TM09 then read the
-# assembly already under target/, else the reference clone
 
 set -uo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/python.sh"
@@ -25,9 +23,7 @@ FLOOR_RC=0; FLOOR_OUT=""
 [ -f pom.xml ] && { FLOOR_OUT=$(bash "$SCRIPT_DIR/check-v8-floor.sh" . 2>&1 >/dev/null); FLOOR_RC=$?; }
 export LP_ANY_CORE=1
 EXPLODED_RC=0; EXPLODED_OUT=""
-if [ -d "webapp/WEB-INF/templates" ] && [ "${LUTECE_EXPLODE:-}" = 0 ]; then
-    echo "verify-migration: LUTECE_EXPLODE=0, no Maven assembly run: TM08 reads the assembly under target/ when there is one, else the reference clone" >&2
-elif [ -d "webapp/WEB-INF/templates" ]; then
+if [ -d "webapp/WEB-INF/templates" ]; then
     EXPLODED_OUT=$(bash "$SCRIPT_DIR/ensure-exploded.sh" . 2>&1) || EXPLODED_RC=$?
 fi
 CORE81=0; python3 "$SCRIPT_DIR/autoescape-target.py" . && CORE81=1

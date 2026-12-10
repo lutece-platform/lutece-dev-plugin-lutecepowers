@@ -35,7 +35,7 @@ The procedure that works, played on a copy of the production database before any
    `site_check.py takeover .migration/before .migration/after --out .migration/takeover` (MySQL / MariaDB).
 3. Without `DATABASECHANGELOG` only: start the v8 war once with `liquibase.migration.mode=true` (`LIQUIBASE_MIGRATION_MODE=true`): it creates
    `DATABASECHANGELOG` and records the versions of the war, without running anything. Stop it. A v7 database records no
-   version, so plugin-liquibase marks no upgrade script as executed (LUT-35969) and step 4 still runs them; step 1 is
+   version, so plugin-liquibase marks no upgrade script as executed and step 4 still runs them; step 1 is
    then optional. Exactly one start in migration mode, on one replica, liveness restarts off: a second one finds the
    versions of the war recorded, marks every script up to them as executed, and step 4 runs nothing.
 4. Play `takeover-1-core.sql` (the core back to its v7 version, every component marked newer than any script), start

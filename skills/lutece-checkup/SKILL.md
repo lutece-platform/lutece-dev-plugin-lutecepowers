@@ -15,11 +15,9 @@ A read-only health check. It changes nothing; the user decides what comes next.
 bash ${LUTECEPOWERS_ROOT}/tools/lutece-check.sh <project-dir>
 ```
 
-It never assembles the project: the template checks read `LUTECE_CORE_TEMPLATES`, else the assembly
-already under `target/`, else the reference clone, and print an `INFO skipped …` line for each check they could not
-run. `lutece-check.sh --explode <project-dir>` assembles first (`mvn lutece:exploded-lite`, a heavy Maven job). A
-project without `webapp/`, a jar library, is not applicable to the scanner and the i18n check. Full outputs land in
-`<project>/target/checkup/`.
+A few seconds once the project is assembled (the scanner and the i18n check assemble it with
+`mvn lutece:exploded-lite` the first time; a project without `webapp/`, a jar library, is not applicable to them and
+is not assembled). Full outputs land in `<project>/target/checkup/`.
 Exit 1 means at least one blocking finding.
 
 ## 2. Report

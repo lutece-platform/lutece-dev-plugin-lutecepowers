@@ -157,20 +157,27 @@ public class Render
         return tc;
     }
 
-    /** Entry point: core templates root, plugin templates root, output directory, then template paths relative to the plugin root. */
+    /**
+     * Entry point: core templates root, plugin templates root, output directory, then template paths relative to the
+     * plugin root. LP_AUTOESCAPE=1 renders with the HTML auto-escaping of lutece-core 8.1.
+     */
     public static void main( String[] args ) throws Exception
     {
         String core = args[0], plugin = args[1], out = args[2], autoIncludes = args[3];
-        Configuration cfg = new Configuration( Configuration.VERSION_2_3_35 );
+        boolean autoEscape = "1".equals( System.getenv( "LP_AUTOESCAPE" ) );
+        Configuration cfg = new Configuration( autoEscape ? new freemarker.template.Version( 2, 3, 35 ) : Configuration.VERSION_2_3_32 );
         TemplateLoader base = new MultiTemplateLoader( new TemplateLoader[] { new FileTemplateLoader( new File( plugin ) ), new FileTemplateLoader( new File( core ) ) } );
         cfg.setTemplateLoader( new NoThemeOverride( base ) );
         cfg.setNumberFormat( "0.######" );
-        cfg.setOutputFormat( HTMLOutputFormat.INSTANCE );
-        cfg.setAutoEscapingPolicy( Configuration.ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY );
-        cfg.setTemplateConfigurations( new FirstMatchTemplateConfigurationFactory(
-            new ConditionalTemplateConfigurationFactory( new FileExtensionMatcher( "js" ), withOutputFormat( JavaScriptOutputFormat.INSTANCE ) ),
-            new ConditionalTemplateConfigurationFactory( new FileExtensionMatcher( "json" ), withOutputFormat( JSONOutputFormat.INSTANCE ) ),
-            new ConditionalTemplateConfigurationFactory( new FileExtensionMatcher( "css" ), withOutputFormat( CSSOutputFormat.INSTANCE ) ) ).allowNoMatch( true ) );
+        if ( autoEscape )
+        {
+            cfg.setOutputFormat( HTMLOutputFormat.INSTANCE );
+            cfg.setAutoEscapingPolicy( Configuration.ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY );
+            cfg.setTemplateConfigurations( new FirstMatchTemplateConfigurationFactory(
+                new ConditionalTemplateConfigurationFactory( new FileExtensionMatcher( "js" ), withOutputFormat( JavaScriptOutputFormat.INSTANCE ) ),
+                new ConditionalTemplateConfigurationFactory( new FileExtensionMatcher( "json" ), withOutputFormat( JSONOutputFormat.INSTANCE ) ),
+                new ConditionalTemplateConfigurationFactory( new FileExtensionMatcher( "css" ), withOutputFormat( CSSOutputFormat.INSTANCE ) ) ).allowNoMatch( true ) );
+        }
         cfg.setURLEscapingCharset( "UTF-8" );
         cfg.setTemplateExceptionHandler( TemplateExceptionHandler.RETHROW_HANDLER );
         cfg.setLogTemplateExceptions( false );

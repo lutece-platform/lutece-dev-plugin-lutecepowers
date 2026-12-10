@@ -154,7 +154,7 @@ signature, and check both values for null first. `hmacSHA256` keys with the appl
 
 ## Stored files
 
-- A file is read, copied and deleted through the file store provider that stored it. Keep the provider name with the key (a column next to it, as forms keeps it with each response), or write and read through one fixed provider name; never read it through another provider, the default one included. The database file store deletes a file only for the provider recorded in its origin (`core_file.origin`, core LUT-35924): a delete through another provider is refused and logged.
+- A file is read, copied and deleted through the file store provider that stored it. Keep the provider name with the key (a column next to it, as forms keeps it with each response), or write and read through one fixed provider name; never read it through another provider, the default one included. The database file store deletes a file only for the provider recorded in its origin (`core_file.origin`): a delete through another provider is refused and logged.
 - `FileImagePublicService` serves only the files stored through `publicImageFileStoreProvider`; an image shown publicly is stored through that provider.
 - The filegenerator provider serves only its own temporary files: it is not a general-purpose provider.
 

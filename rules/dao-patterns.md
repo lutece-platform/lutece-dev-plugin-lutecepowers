@@ -18,7 +18,7 @@ paths:
 - `executeUpdate()` for INSERT/UPDATE/DELETE, `executeQuery()` for SELECT
 - `daoUtil.next()` with `if` for single row, `while` for collections
 - Every column of a SELECT is read into the object, or removed from the SELECT. A column selected and never set leaves the field at its default, and every check that reads it (a workgroup, a status, a level) decides on that default for the objects this query loads, while another query of the same DAO loads them right
-- A DAO queries the tables of its own plugin only. What the core or another plugin stores is read through its API (`AdminWorkgroupService`, `RBACService`, the other plugin's Home or service), and the values go into the query as parameters
+- A DAO queries the tables of its own plugin only (a portlet DAO joining `core_portlet` aside). What the core or another plugin stores is read through its API (`AdminWorkgroupService`, `RBACService`, the other plugin's Home or service), and the values go into the query as parameters
 
 ## Portable SQL
 

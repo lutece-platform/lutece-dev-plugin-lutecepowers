@@ -48,7 +48,7 @@ A library the core (or the parent) declares with a fixed version (`library-workf
 `library-core-utils`…, core `pom.xml`) comes transitively: do not declare it. A declaration in the plugin is nearer than
 the core's pin and wins, and an open range `[4.0.0,)` resolves the highest version the repositories list, a SNAPSHOT
 whose jar is not published included: plugin-workflow declared `library-workflow-core` `[4.0.0,)`, and the modules
-depending on it resolved such a SNAPSHOT and failed to build (LUT-35124).
+depending on it resolved such a SNAPSHOT and failed to build.
 
 ## Enforcer
 
@@ -87,7 +87,7 @@ in the same push: the root `pom.xml` of `lutece-platform/lutece-platform` holds 
 A library or plugin never pins a library the core manages (`library-core-utils`, ...) to a fixed version: it declares
 an open range whose lower bound is the line the core declares (`[1.0.1-beta-01,)` when the core holds
 `1.0.1-SNAPSHOT`), or no version when the BOM or the core provides it. A fixed older version makes every project that
-depends on both fail the dependency convergence rule (library-httpaccess LUT-34871, plugin-rest LUT-34862).
+depends on both fail the dependency convergence rule.
 
 Open ranges belong to plugins, modules and libraries, where the BOM decides the resolved version: never flag or pin
 them there. lutece-core and the BOM (`lutece-platform`) declare fixed versions, never a range, and each version they

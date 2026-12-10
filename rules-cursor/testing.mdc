@@ -145,21 +145,6 @@ creates sets `columnTitle` (`forms_question.column_title` is `NOT NULL`). An art
 `library-lutece-unit-testing` (POM Dependency above); when the enforcer then reports two versions of
 `library-core-utils`, exclude it from `library-lutece-unit-testing` and keep the one the core brings.
 
-**Rendering snapshots**: a template change meant to keep the output (migration, optimisation) is checked offline
-against reference HTML with `tools/snapshots/render-snapshots.sh` (usage in its header).
-
-**Snapshots or template regression**: the two tools answer different questions.
-- `tools/snapshots/render-snapshots.sh`: any artefact (plugin, module, library, core). The cases are the templates
-  and JSON models you write, the references are kept with them, and a hostile variant (`@hostile`) proves the
-  escaping. For a change of the artefact's own templates, and behind the opt-in render-snapshots hook.
-- `tools/template-regression` (its README): lutece-core only, no reference to maintain. `macros/run-macros.sh` renders
-  every core macro with its argument variants on a reference revision and on the working tree; `pages-e2e.js` and
-  `compare-snapshots.py` crawl a running instance, the core or a site, before and after. For a change of the core
-  macros, or to see what a core change does to whole pages, plugins included.
-
-A change of core macros that plugins call uses both: the macro run for the core, then the plugins' snapshots rendered
-against the changed core templates (`--core`).
-
 ## Naming trap: LuteceTestCase
 
 `LuteceTestCase` still runs, JUnit-3 style, every public method whose name starts with `test`. A JUnit 5

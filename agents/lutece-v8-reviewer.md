@@ -54,7 +54,8 @@ labels that render empty. Everything these scripts check is theirs: do not re-gr
 8. **JPA** (`persistence.hasJpa`): `equals`/`hashCode` over a collection, a new object reachable through a relation
    without `cascade = PERSIST` before a flush, `EntityManager` and `DAOUtil` mixed outside `@Transactional`, JPQL
    calling a database function without `FUNCTION( )` (`persistence-patterns.md` §5–§7).
-9. **Output escaping.** Read `rules/freemarker-escaping.md`, then go through the templates, the plugin's JS and the
+9. **Output escaping**, on a project targeting lutece-core 8.1 (`tools/autoescape-target.py` exits 0). Read
+   `rules/freemarker-escaping.md`, then go through the templates, the plugin's JS and the
    beans that fill a model (TM09 already fails a template that does not parse with auto-escaping, TD63 a value in a
    script string). FAIL: a guard test missing (`rules/testing.md`), a `?no_esc` other than `?js_string?no_esc` / `?json_string?no_esc` in a `<script>` that it does not list with a reason,
    `<#noautoesc>` or `<#outputformat>`, `params` written as a string or built by concatenation, a URL from data

@@ -53,7 +53,7 @@ implementations of one interface: `CDI.current( ).select( IProvider.class ).stre
 ## Security, every admin feature
 
 1. `@Controller( right = … )`: `processController` checks it (never `init( )` in the bean or the JSP).
-2. `securityTokenEnabled = true`: the core puts the token in every form and validates every `@Action` POST.
+2. `securityTokenEnabled = true`: the core puts the token in every `method="post"` form and validates every `@Action` POST.
 3. `securityTokenAction` on confirmation views, so the confirm button carries the token of the action; never a token in a
    URL (`rules/web-bean.md`).
 4. `RBACService.getAuthorizedCollection( )` when RBAC is on; `AdminWorkgroupService.getAuthorizedCollection( )` for

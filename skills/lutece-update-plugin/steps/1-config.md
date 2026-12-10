@@ -23,8 +23,7 @@ Jakarta namespace of `web.xml` (WB01).
 - A component moved to a new Lutece minor (core `8.m`) raises the second digit of its version, `x.y.z` to
   `x.(y+1).0-SNAPSHOT`, in the pom and in `webapp/WEB-INF/plugins/<plugin>.xml`; parent: the latest released one;
   `lutece-core` `[8.m.0-beta-01,)`; each Lutece dependency moved to that minor, the lower bound of its new line
-  `[a.b.0-beta-01,)`. Example: plugin-forms `4.1.0-SNAPSHOT` with the core `[8.1.0-beta-01,)` (8ef07183), plugin-rest
-  LUT-34862.
+  `[a.b.0-beta-01,)`. Example: plugin-forms `4.1.0-SNAPSHOT` with the core `[8.1.0-beta-01,)`.
 - `library-lutece-unit-testing` (test scope) only when `src/test/` exists.
 - A library that should not carry the whole core depends on `library-core-utils` instead of `lutece-core`.
 - JPA (`summary.persistence.hasJpa`): `patterns/persistence-patterns.md` §2–§4.

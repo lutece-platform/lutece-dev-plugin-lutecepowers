@@ -43,9 +43,10 @@ cd08  a CDI.current( ) lookup inside an instance method of a CDI bean: the bean 
       @Inject @Any Instance<X> for an extension point, an optional bean or a name known at run time).
 mv08  an @Pager whose defaultItemsPerPage names a property key that no properties file under webapp/WEB-INF/conf
       declares (the project's, or the core's in ~/.lutece-references): the core reads it with getOptionalValue( ).orElse( 50 ), so the pager shows 50 items silently.
-mv09  a data parameter named action_… or view_… (a PARAMETER_* constant, a name given to getParameter, addParameter
-      or @RequestParam, a URL parameter, a template field that is not a submit button) whose suffix is no @Action or
-      @View of the project and that no submit button of its templates carries: MVCUtils.getAction and getView read the first such parameter as the action or the view.
+mv09  in a project with an MVC bean, a data parameter named action_… or view_… (a name given to addParameter, a URL
+      parameter, a template field that is not a submit button) whose suffix is no @Action or @View of the project and
+      that no submit button of its templates carries: MVCUtils.getAction and getView read the first such parameter as
+      the action or the view. A name read with getParameter is a submit button's.
 wg01  in a project that filters by workgroup (AdminWorkgroupService.getAuthorizedCollection or isAuthorized), an admin
       JspBean method loading a workgroup resource (AdminWorkgroupResource) by its id without that check, done in the method
       or in a method of the project it calls: the listing filters by workgroup, the id typed in the url does not.
@@ -1002,8 +1003,8 @@ def mv08(root):
 
 
 MVC_PREFIXED = r"((?:action|view)_(\w+))"
-MVC_JAVA_PARAM = re.compile(r"\bString\s+PARAM(?:ETER)?_\w+\s*=\s*\"%s\"|\b(?:getParameter|getParameterValues|addParameter)\s*\(\s*\"%s\""
-                            r"|@RequestParam\s*\(\s*(?:value\s*=\s*)?\"%s\"" % (MVC_PREFIXED, MVC_PREFIXED, MVC_PREFIXED))
+MVC_JAVA_PARAM = re.compile(r"\baddParameter\s*\(\s*\"%s\"" % MVC_PREFIXED)
+MVC_BEAN = re.compile(r"@Controller\b|\bMVCAdminJspBean\b|\bMVCApplication\b|@(?:Action|View)\s*\(")
 MVC_URL_PARAM = re.compile(r"[?&](?:amp;)?%s=" % MVC_PREFIXED)
 MVC_FIELD = re.compile(r"<(@?[\w.]+)\b[^<>]*?\bname\s*=\s*['\"]%s['\"][^<>]*>" % MVC_PREFIXED)
 MVC_BUTTON = re.compile(r"^@?\w*[bB]utton|\btype\s*=\s*['\"](?:submit|image|button)['\"]")
@@ -1027,6 +1028,8 @@ def mv09(root):
     whose suffix is an @Action or a @View of the project, and the name of a submit button of its templates, are the
     intended use."""
     files = sources(root)
+    if not any(MVC_BEAN.search(raw) for raw in files.values()):
+        return []
     known = mvc_names(files)
     out, buttons = [], set()
     for path, raw in sorted(files.items()):

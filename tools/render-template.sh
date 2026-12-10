@@ -8,6 +8,7 @@
 # (a JSON object: strings, numbers, booleans, lists, nested objects); with a JSON model, the names the template itself
 # reads and the model does not define are listed, since they still render as present empty values (x?? is true).
 # Output goes to .migration/render/.
+# Renders with HTML auto-escaping when the core templates it reads rely on it (lutece-core 8.1: they use ?no_esc).
 # Proves the macro calls resolve, their arguments are declared (the core macros print an HTML warning comment
 # for a wrong argument, counted as wrongArguments) and the empty branches render. The #i18n keys of the output are
 # then resolved the way AppTemplateService does, in French, against the bundles of the assembled webapp: a key that
@@ -66,4 +67,6 @@ done
 # define, and a call to one of those is left alone instead of being counted as unresolved.
 KNOWN=$(cat "$CORE"/../plugins/*.xml "$CORE"/../conf/*.xml "$ROOT"/webapp/WEB-INF/plugins/*.xml 2>/dev/null \
     | grep -o "<freemarker-macro-file>[^<]*" | sed 's|<freemarker-macro-file>||' | sort -u | paste -sd, - || true)
-java -cp "$JAR:$HERE/fmparse" Render "$CORE" "$TEMPLATES" "$OUT" "${KNOWN:-}" "${FILES[@]}"
+AUTOESCAPE=0
+grep -rqsF '?no_esc' "$CORE/admin/themes" "$CORE/skin/themes" && AUTOESCAPE=1
+LP_AUTOESCAPE=$AUTOESCAPE java -cp "$JAR:$HERE/fmparse" Render "$CORE" "$TEMPLATES" "$OUT" "${KNOWN:-}" "${FILES[@]}"

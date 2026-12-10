@@ -98,11 +98,12 @@ View and action constants share the same value for a given form: `VIEW_CREATE_EN
 modify action loads the row by the posted id before populating it, and sets back each boolean the form does not carry
 (a state, an active flag): otherwise saving the form turns it off.
 
-A bean loaded from the database is populated with its editable properties only, never with the whole request
-(plugin-forms `AbstractJspBean.populateEditable` and `EditableFieldsRequest`). `BeanUtil.convertUnderscores` maps
-`id_form`, `idForm`, `id__form` to the same property, so a check after `populate` or a list of refused names misses a
-variant: compare the converted names with a list of the editable ones. Identifiers and nested objects (`logo.idFile`)
-are never in that list.
+A bean loaded from the database is populated with its editable properties only, never with the whole request:
+`populateEditable( bean, request, setEditableProperties )` of `AdminFeaturesPageJspBean` (lutece-core 8.1;
+`BeanUtil.populate( bean, request, locale, setEditableProperties )` elsewhere), the names as the bean names them. It
+compares them after `BeanUtil.convertUnderscores`, which maps `id_form`, `idForm`, `id__form` to the same property, so
+a check after `populate` or a list of refused names is not needed and would miss a variant. Identifiers and nested
+objects (`logo.idFile`) are never in that set.
 
 A check that must hold whatever the action (a captcha, a validation control) sits in the one method every path goes
 through, the save, not in each action. Before fixing such a check, grep every caller of what it guards: a control
@@ -143,8 +144,7 @@ a view below. An `Integer.parseInt` or a dereference on a missing row turns a ty
 
 A request value kept in session (a filter, a search text, selected ids) is validated before it is stored: a number
 with `NumberUtils.toInt` or a try-parse helper, a date parsed, a choice among the allowed values. An invalid value is
-ignored (no filter), never stored: stored, it fails again at every rendering of the page that reads the session
-(plugin-forms LUT-34814 numeric filters, LUT-34815 date filter: the multiview failed at every opening).
+ignored (no filter), never stored: stored, it fails again at every rendering of the page that reads the session.
 
 An action validates before it writes into a session object: a value set on the session `_item` and then refused stays
 there, and the same form submitted again finds nothing changed and passes. An action loads what it needs from the
@@ -158,7 +158,7 @@ What the core does (`SecurityTokenHandler`, `SecurityTokenFilterAdmin`, `Securit
 - **Generation**: on each `@View` (and default view) a token is generated for the action named by `@View.securityTokenAction`, or by the view value when the attribute is empty. `getPage()`/`getXPage()` put it in the model under `_csrftoken` and `AppTemplateService` injects `<input type="hidden" name="_csrftoken">` into every `<form ... method="post">` of the rendered template. Templates need nothing but `method="post"` on a form that posts an action: a form without `method` is a GET form and gets no token (403 on submission).
 - **Validation**: the filter validates the token of every `@Action` of the controller, and of a GET/HEAD one as the policy below says. A missing or invalid token answers 403 (`sendError`), with a WARN of the logger `lutece.security` naming the action, the controller and the referer, and the page `skin/site/page_error403.html`.
 - **Confirm dialogs**: `@View( value = VIEW_CONFIRM_REMOVE, securityTokenAction = ACTION_REMOVE )` generates the token for the remove action; `AdminMessageService` / `SiteMessageService` confirmation pages pick it up from the session and post it with the confirmation form.
-- **Token key shared by a view and its actions**: each rendering of a `@View` issues one token, under its `securityTokenAction` (or the view name); a POSTed `@Action` consumes one valid `_csrftoken` under its own `securityTokenAction` (or the action name), several values posted, one is enough. A token is single use, and the core keeps at most `lutece.security.token.maxPerAction` (50) per key and session, the oldest dropped. An action posted from a list declares `@Action( value = ACTION_X, securityTokenAction = TOKEN_X )`, the key of the view; otherwise its token is refused with a 403 (plugin-genericattributes LUT-34845: the entry type list and its enable, move up and move down actions).
+- **Token key shared by a view and its actions**: each rendering of a `@View` issues one token, under its `securityTokenAction` (or the view name); a POSTed `@Action` consumes one valid `_csrftoken` under its own `securityTokenAction` (or the action name), several values posted, one is enough. A token is single use, and the core keeps at most `lutece.security.token.maxPerAction` (50) per key and session, the oldest dropped. An action posted from a list declares `@Action( value = ACTION_X, securityTokenAction = TOKEN_X )`, the key of the view; otherwise its token is refused with a 403 (plugin-genericattributes: the entry type list and its enable, move up and move down actions).
   - **One token per rendering** is enough when every submission leads to a new rendering (submit, action, redirect, view): every form of the page posts the same `_csrftoken`.
   - **One token per form** when several forms of one rendering can each be submitted without a new rendering (a results page, a new tab): the view calls `getSecurityTokenService( ).getToken( request, TOKEN_X )` once per form, puts each under its own model name, and each form posts its own as `_csrftoken` (module-mylutece-users `MyLuteceSearchUserJspBean`, import results). Each `getToken` call also writes its token into the MVC model as `_csrftoken` (`SecurityTokenService.fillSecurityToken`), overwriting the previous one: write in each form the token of its own model name, never rely on `_csrftoken` for the extra forms. Paginate beyond about 50 forms per key, or raise the property.
   - **A fresh token before each submission**, recommended for a page that posts by script (several forms, repeated submissions): a GET `@View` with `@ResponseBody` returns a token in its JSON body, the script fetches it with `cache: 'no-store'` just before each POST and sends it as `_csrftoken` (core `themes/admin/shared/js/editors/lutece-editor-upload.js`).
@@ -214,7 +214,7 @@ cover each one with a negative e2e scenario:
   routes them through one dispatching action posted with an operation field, or through confirmation views, each
   carrying its own token.
 
-Forbidden with `securityTokenEnabled = true`: `SecurityTokenService.MARK_TOKEN` in the model, `validate()`, `@Inject SecurityTokenService` in the bean, `getToken()` except for a shared token named by `@Action.securityTokenAction`. Keep them ONLY in non-MVC beans (no `@Controller`), where `getSecurityTokenService()` (inherited from `AdminFeaturesPageJspBean`) is the accessor.
+Forbidden with `securityTokenEnabled = true`: `SecurityTokenService.MARK_TOKEN` in the model, `validate()`, `@Inject SecurityTokenService` in the bean, `getToken()` except for a shared token named by `@Action.securityTokenAction` and the token an `AdminMessage` confirmation carries to its action (core `EditorProfileJspBean`). Keep them ONLY in non-MVC beans (no `@Controller`), where `getSecurityTokenService()` (inherited from `AdminFeaturesPageJspBean`) is the accessor.
 
 A portlet bean (`PortletJspBean`, no `@Controller`): the common portlet form (`create_portlet.html`,
 `modify_portlet.html`) posts a `_csrftoken`, the model value `portlet_token`, checked by
@@ -250,7 +250,7 @@ the 403, and a multipart request drops its query string (`action=` / `view=` go 
 ## Request parameters arrive raw (lutece-core 8.1)
 
 lutece-core 8.1 no longer rewrites the request parameters: the sanitize mode of `SafeRequestFilter` is removed
-(`lutece.properties`, LUT-34109); only a rejection mode remains, off by default. `request.getParameter( )` returns
+(`lutece.properties`); only a rejection mode remains, off by default. `request.getParameter( )` returns
 the text as typed, and FreeMarker auto-escaping escapes it where a template prints it.
 
 - Store the value as typed. Never escape it in Java before storing (`replace( "&", "&amp;" )`,
@@ -297,8 +297,8 @@ translated label (plugin-captcha `CaptchaLutecePanelJspBean`); the title is tran
 
 A component whose template posts to a token-enabled controller puts the token of that action in its own model: the
 core adds `_csrftoken` to the forms of a template only when its model carries one, and no controller fills the model
-of a component: `model.put( SecurityTokenHandler.MARK_CSRF_TOKEN, securityTokenService.getToken( request, ACTION_X ) )`
-(core `EditorProfileJspBean`). The same holds for any renderer outside a controller.
+of a component: `model.put( SecurityTokenHandler.MARK_CSRF_TOKEN, securityTokenService.getToken( request, ACTION_X ) )`.
+The same holds for any renderer outside a controller.
 
 ## Unit tests of a JspBean
 

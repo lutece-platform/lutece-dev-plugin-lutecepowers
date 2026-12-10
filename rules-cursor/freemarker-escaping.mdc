@@ -5,8 +5,8 @@ alwaysApply: false
 ---
 # FreeMarker Output Escaping — Lutece 8
 
-Applies to the Lutece 8 level lutecepowers supports (`tools/v8-floor.conf`): a lutece-core that ships always-on
-auto-escaping (LUT-33153).
+Applies to lutece-core 8.1 and later, which ships always-on auto-escaping (`tools/autoescape-target.py` tells whether a
+project targets it).
 
 The goal-by-goal table of what to write (macro `params`, behaviours, URLs from data, HTML from Java, rich text,
 captures, JavaScript, i18n in scripts, entities in literals) and the checks that enforce it (TM14 to TM21, AE01) are in
@@ -17,7 +17,7 @@ of the contract.
 
 - `url_escaping_charset` is UTF-8: `${x?url}` takes no argument.
 - The FreeMarker jar is 2.3.35 (library-freemarker 2.2), and so is the incompatible-improvements level:
-  `AbstractFreeMarkerTemplateService` always builds its `Configuration` with `VERSION_2_3_35` (LUT-34849); the flag of
+  `AbstractFreeMarkerTemplateService` always builds its `Configuration` with `VERSION_2_3_35`; the flag of
   `init( path, boolean )` is ignored. `?c` on a non-integer number writes the shortest exact form
   (`0.30000000000000004`, `Infinity`, `1E20`), valid JavaScript and JSON: a number a script receives through `?c` never
   relies on rounding.
@@ -153,8 +153,7 @@ Any other behaviour is a listener (`addEventListener`) in the plugin's JS file.
   `document.createElement`; never `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` or jQuery
   `.html( )` / `.append( string )` with data.
 - Text a script inserts into an editor (`insert_into_element` mode 2) is a JavaScript string:
-  `'${text?js_string?no_esc}'`, never a hidden `<div>` the script reads back. Who escapes the text of mode 1, the core
-  or the plugin that provides it, is an open point.
+  `'${text?js_string?no_esc}'`, never a hidden `<div>` the script reads back.
 - A `data-*` value read back by JavaScript (`dataset`, `getAttribute`) is data again: the same sinks apply, and a URL
   read from it is checked like `safeUrl()` before it reaches `location` or `href`.
 
