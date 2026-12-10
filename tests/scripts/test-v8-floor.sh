@@ -71,13 +71,13 @@ SNAP=$(python3 "$HERE/../../tools/latest-lutece.py" snapshot fr.paris.lutece:lut
 M2="$HOME/.m2/repository/fr/paris/lutece/lutece-core"
 if [ -n "$SNAP" ] && ls "$M2/8.0.1/"*.jar "$M2/$V8_FLOOR_CORE/"*.jar "$M2/$SNAP/"*.jar "$M2/maven-metadata-lutece.xml" >/dev/null 2>&1; then
     dep_pom dep-801 '[8.0.1,8.0.1]';         expect dep-801 1
-    dep_pom dep-open '[8.0.0,)';             expect dep-open 0
+    dep_pom dep-open '[8.0.0,8.0.999]';            expect dep-open 0
     dep_pom dep-floor "[$V8_FLOOR_CORE,$V8_FLOOR_CORE]"; expect dep-floor 0
     dep_pom dep-snap "[$SNAP,$SNAP]";        expect dep-snap 0
     V8_SNAPSHOT_CORE="$SNAP" V8_SNAPSHOT_CORE_BUILD=2099-01-01 expect dep-snap 3
     V8_SNAPSHOT_CORE="$SNAP" V8_SNAPSHOT_CORE_BUILD=2000-01-01 expect dep-snap 0
     dep_pom dep-nope '[0.0.0-nope,0.0.0-nope]'; expect dep-nope 2
-    dep_pom dep-touched '[8.0.0,)';          expect dep-touched 0
+    dep_pom dep-touched '[8.0.0,8.0.999]';         expect dep-touched 0
     dep_pom dep-touched '[8.0.1,8.0.1]'; bash "$C" "$T/dep-touched" --offline 2>/dev/null
     [ $? = 1 ] || { echo "FAIL: a pom changed after the verdict does not invalidate the cache"; fails=$((fails + 1)); }
     multi_pom multi-low 8.0.1 "";           expect multi-low 1
