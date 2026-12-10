@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """java_checks.py — Java checks of verify-migration.sh that need more than a grep.
 
-Usage: java_checks.py <st04|mv01|hm01|cs03|wb10|wb11|da03|dp04|dp05|dp06|pi01|rl01|pd02|gi01|cd08|mv08|wg01|pd03|dp01|cd05> [project_root]
+Usage: java_checks.py <st04|mv01|hm01|cs03|wb10|wb11|da03|dp04|dp05|dp06|pi01|rl01|pd02|gi01|cd08|mv08|mv09|wg01|pd03|dp01|cd05> [project_root]
        java_checks.py --into DIR [project_root [check ...]]   (the checks, all by default, each into DIR/<check>)
 
 st04  a type of the project that CDI must resolve (an @Inject point, CDI.current( ).select( X.class ).get( )) while
@@ -43,6 +43,10 @@ cd08  a CDI.current( ) lookup inside an instance method of a CDI bean: the bean 
       @Inject @Any Instance<X> for an extension point, an optional bean or a name known at run time).
 mv08  an @Pager whose defaultItemsPerPage names a property key that no properties file under webapp/WEB-INF/conf
       declares (the project's, or the core's in ~/.lutece-references): the core reads it with getOptionalValue( ).orElse( 50 ), so the pager shows 50 items silently.
+mv09  in a project with an MVC bean, a data parameter named action_… or view_… (a name given to addParameter, a URL
+      parameter, a template field that is not a submit button) whose suffix is no @Action or @View of the project and
+      that no submit button of its templates carries: MVCUtils.getAction and getView read the first such parameter as
+      the action or the view. A name read with getParameter is a submit button's.
 wg01  in a project that filters by workgroup (AdminWorkgroupService.getAuthorizedCollection or isAuthorized), an admin
       JspBean method loading a workgroup resource (AdminWorkgroupResource) by its id without that check, done in the method
       or in a method of the project it calls: the listing filters by workgroup, the id typed in the url does not.
@@ -998,6 +1002,56 @@ def mv08(root):
     return out
 
 
+MVC_PREFIXED = r"((?:action|view)_(\w+))"
+MVC_JAVA_PARAM = re.compile(r"\baddParameter\s*\(\s*\"%s\"" % MVC_PREFIXED)
+MVC_BEAN = re.compile(r"@Controller\b|\bMVCAdminJspBean\b|\bMVCApplication\b|@(?:Action|View)\s*\(")
+MVC_URL_PARAM = re.compile(r"[?&](?:amp;)?%s=" % MVC_PREFIXED)
+MVC_FIELD = re.compile(r"<(@?[\w.]+)\b[^<>]*?\bname\s*=\s*['\"]%s['\"][^<>]*>" % MVC_PREFIXED)
+MVC_BUTTON = re.compile(r"^@?\w*[bB]utton|\btype\s*=\s*['\"](?:submit|image|button)['\"]")
+
+
+def mvc_names(files):
+    """The values of the @Action and @View annotations of the project, constants resolved."""
+    consts, refs = {}, []
+    for raw in files.values():
+        code = re.sub(r"/\*.*?\*/|//[^\n]*", "", raw, flags=re.S)
+        consts.update(re.findall(r"\bString\s+(\w+)\s*=\s*\"([^\"]*)\"\s*;", code))
+        for m in re.finditer(r"@(?:Action|View)\s*\(([^()]*)\)", code):
+            v = re.search(r"\bvalue\s*=\s*(\"[^\"]*\"|[\w.]+)", m.group(1)) or re.match(r"\s*(\"[^\"]*\"|[\w.]+)\s*(?:,|$)", m.group(1))
+            if v:
+                refs.append(v.group(1))
+    return {r[1:-1] if r.startswith('"') else consts.get(r.split(".")[-1]) for r in refs}
+
+
+def mv09(root):
+    """Data parameters named action_… or view_…, which the MVC dispatch reads as an action or a view name; a name
+    whose suffix is an @Action or a @View of the project, and the name of a submit button of its templates, are the
+    intended use."""
+    files = sources(root)
+    if not any(MVC_BEAN.search(raw) for raw in files.values()):
+        return []
+    known = mvc_names(files)
+    out, buttons = [], set()
+    for path, raw in sorted(files.items()):
+        code = re.sub(r"/\*.*?\*/|//[^\n]*", lambda c: re.sub(r"[^\n]", " ", c.group(0)), raw, flags=re.S)
+        for m in list(MVC_JAVA_PARAM.finditer(code)) + list(MVC_URL_PARAM.finditer(code)):
+            groups = [g for g in m.groups() if g]
+            out.append((path, code[:m.start()].count("\n") + 1, groups[0], groups[1]))
+    for path in sorted(glob.glob(os.path.join(root, "webapp", "WEB-INF", "templates", "**", "*.html"), recursive=True)):
+        raw = read_source(path)
+        for m in MVC_FIELD.finditer(raw):
+            if MVC_BUTTON.search(m.group(1)) or MVC_BUTTON.search(m.group(0)[len(m.group(1)) + 1:]):
+                buttons.add(m.group(2))
+            else:
+                out.append((path, raw[:m.start()].count("\n") + 1, m.group(2), m.group(3)))
+        for m in MVC_URL_PARAM.finditer(raw):
+            out.append((path, raw[:m.start()].count("\n") + 1, m.group(1), m.group(2)))
+    return ["%s:%d: parameter %s: the MVC dispatch reads it as the %s '%s' (an XPage answers 403, no such action); rename it, "
+            "the action_ and view_ prefixes name the submit button clicked (rules/web-bean.md)"
+            % (os.path.relpath(p, root), n, name, name.split("_")[0], suffix)
+            for p, n, name, suffix in sorted(set(out)) if suffix not in known and name not in buttons]
+
+
 def wg01(root):
     """Admin methods loading a workgroup resource by its id without asking the workgroup service whether the user may."""
     files = sources(root)
@@ -1055,7 +1109,7 @@ def pd03(root):
 
 
 CHECKS = {"dp01": dp01, "dp04": dp04, "dp05": dp05, "dp06": dp06, "pi01": pi01, "rl01": rl01, "pd02": pd02, "gi01": gi01,
-          "cd05": cd05, "cd08": cd08, "mv08": mv08, "wg01": wg01, "pd03": pd03, "mv01": mv01, "st04": st04, "cs03": cs03,
+          "cd05": cd05, "cd08": cd08, "mv08": mv08, "mv09": mv09, "wg01": wg01, "pd03": pd03, "mv01": mv01, "st04": st04, "cs03": cs03,
           "wb10": wb10, "wb11": wb11, "ae01": ae01, "da03": da03, "hm01": hm01, "hm02": hm02}
 
 

@@ -20,6 +20,10 @@ Jakarta namespace of `web.xml` (WB01).
 - A bound's lower end must exist in the repository: most v8 plugins are published as SNAPSHOT only, and Maven orders
   `4.0.0-SNAPSHOT` before `4.0.0`, so `[4.0.0,)` finds nothing. Look before writing it:
   `curl -sf https://dev.lutece.paris.fr/nexus/repository/lutece_snapshots_repository/fr/paris/lutece/plugins/<artifact>/maven-metadata.xml | grep -o '<version>[^<]*' | tail -5`.
+- A component moved to a new Lutece minor (core `8.m`) raises the second digit of its version, `x.y.z` to
+  `x.(y+1).0-SNAPSHOT`, in the pom and in `webapp/WEB-INF/plugins/<plugin>.xml`; parent: the latest released one;
+  `lutece-core` `[8.m.0-beta-01,)`; each Lutece dependency moved to that minor, the lower bound of its new line
+  `[a.b.0-beta-01,)`. Example: plugin-forms `4.1.0-SNAPSHOT` with the core `[8.1.0-beta-01,)`.
 - `library-lutece-unit-testing` (test scope) only when `src/test/` exists.
 - A library that should not carry the whole core depends on `library-core-utils` instead of `lutece-core`.
 - JPA (`summary.persistence.hasJpa`): `patterns/persistence-patterns.md` §2–§4.

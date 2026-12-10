@@ -47,10 +47,10 @@ The changeset-line form is the only one valid on both lines of version.
 `SqlPathInfo.getFullPluginName()` builds the component name from the directory under `sql/plugins/`, plus the one under `modules/`. It must equal the plugin `<name>` exactly, otherwise:
 
 ```
-LiquibaseRunner. No plugin metadata for accessrules
+LiquibaseRunner. SQL file sql/plugins/accessrules/... resolves to component 'accessrules' which is not declared by any plugin descriptor : file NOT included
 ```
 
-and `core.plugins.status.<name>.version` is **never written**. `TestIncludeAllFilter` then evaluates `alreadyInstalledVersion == null` at every startup, includes creation scripts only and **discards every `update_*` script** — the plugin's schema migrations can never run again.
+and none of its files is given to Liquibase, creation scripts included: with `liquibase.safeRun=true` (the default) the startup stops; with `false` the plugin's schema is never created nor migrated.
 
 ## A Lutece 7 database installed with Ant
 
@@ -65,9 +65,9 @@ Fix both ways:
 
 ## Renaming a plugin: the data migration
 
-The plugin name is persisted outside the changelog, so no Liquibase mechanism can carry it: `core.plugins.status.<name>.installed`, `.pool`, `.version`, `.lastRunScriptType`, `plugins.uninstalled.<name>`, and the `plugin_name` columns of `core_admin_right`, `core_portlet_type`, `core_attribute`, `mylutece_attribute`, plus `genatt_entry_type.plugin`.
+The plugin name is persisted outside the changelog, so no Liquibase mechanism can carry it: `core.plugins.status.<name>.installed`, `.pool`, `.version`, `.lastRunScriptType`, `.upgradesSynced`, `plugins.uninstalled.<name>`, and the `plugin_name` columns of `core_admin_right`, `core_portlet_type`, `core_attribute`, `mylutece_attribute`, plus `genatt_entry_type.plugin`.
 
-It **cannot** ship as an `upgrade_` script: at the startup that brings the rename, the version key does not exist yet under the new name, so the filter takes the `alreadyInstalledVersion == null` branch and includes creation scripts only. An `init_` script comes too late as well: the filter decides while the changelog is read, before anything runs, so the creation scripts of that same run are already included. Ship it as the reserved pre-execution script `sql/plugins/<newname>/plugin/prerun_db_<newname>.sql` (plugin-liquibase runs it in a preliminary update): it runs before the main changelog is filtered, and the main run sees the migrated version. Give it a **real** precondition on a trace the former plugin always leaves: its rows in `DATABASECHANGELOG` **or** its `.version` key (a Lutece 7 database installed with Ant has only the second, see above). Never any former key: an orphan `.installed` comes back from `plugins.dat` at every startup.
+It **cannot** ship as an `upgrade_` script: at the startup that brings the rename, the version key does not exist yet under the new name, so the filter takes the `alreadyInstalledVersion == null` branch: it includes creation scripts only and records every upgrade up to the declared version as executed without running it. An `init_` script comes too late as well: the filter decides while the changelog is read, before anything runs, so the creation scripts of that same run are already included. Ship it as the reserved pre-execution script `sql/plugins/<newname>/plugin/prerun_db_<newname>.sql` (plugin-liquibase runs it in a preliminary update): it runs before the main changelog is filtered, and the main run sees the migrated version. Give it a **real** precondition on a trace the former plugin always leaves: its rows in `DATABASECHANGELOG` **or** its `.version` key (a Lutece 7 database installed with Ant has only the second, see above). Never any former key: an orphan `.installed` comes back from `plugins.dat` at every startup.
 
 ```sql
 -- liquibase formatted sql
@@ -105,7 +105,7 @@ Also align the `PLUGIN_NAME` constant and every `PluginService.getPlugin("…")`
 | Directive present but changeset still replayed | directive in the file header, on liquibase 5 | move it to the `changeset` line |
 | `ValidationFailedException`, `1 changesets check sum`, webapp down | content of an already-shipped changeset was edited while the file was still included | append a new changeset rather than editing — see `sql-liquibase.md` |
 | Module shows up as **not installed** after a plugin rename | `core.plugins.status.<old>.installed` not migrated | pre-execution migration script above |
-| `No plugin metadata for <x>` | SQL directory name ≠ plugin `<name>` | rename the directory, apply this rule |
+| `resolves to component '<x>' which is not declared by any plugin descriptor : file NOT included` | SQL directory name ≠ plugin `<name>` | rename the directory, apply this rule |
 
 ## How to verify
 
@@ -125,7 +125,7 @@ done
 
 The two counts must match on every file of a renamed directory.
 
-After the first startup: no more `No plugin metadata`, the `.version` key present, and the former changesets reported as `Previously run` — not `Run`.
+After the first startup: no more `not declared by any plugin descriptor`, the `.version` key present, and the former changesets reported as `Previously run` — not `Run`.
 
 ## Note on `-- preconditions onFail:MARK_RAN onError:WARN`
 

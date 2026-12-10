@@ -134,7 +134,6 @@ replaced by keys; a template never carries literal copy):
         <@cForm method='post' action='${url_dologin}' class='login-form' params={'autocomplete': 'on'}>
             <@cInput type='hidden' name='page' value='mylutece' class='' />
             <@cInput type='hidden' name='action' value='doLogin' class='' />
-            <@cInput type='hidden' name='token' value='${token}' class='' />
             <#if error_message?has_content>
                 <@cAlert type='warning' title='${error_message}' />
             </#if>
@@ -185,7 +184,6 @@ replaced by keys; a template never carries literal copy):
     <@cForm action='jsp/site/Portal.jsp' method='post'>
         <@cInput type='hidden' name='page' value='appointment' class='' />
         <@cInput type='hidden' name='action' value='doMakeAppointment' class='' />
-        <@cInput type='hidden' name='token' value='${token}' class='' />
         <@cText>#i18n{...validationText}</@cText>
         <@cBtn type='submit' class='primary' label='#i18n{...labelValidate}'>
             <@cIcon name='check' />

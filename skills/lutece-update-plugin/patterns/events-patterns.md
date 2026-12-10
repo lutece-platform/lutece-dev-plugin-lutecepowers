@@ -332,8 +332,6 @@ The following listeners are **already migrated to CDI @Observes in lutece-core v
 
 | Listener Class | Event Type | Location |
 |----------------|-----------|----------|
-| `PageEventListener` | `PageEvent` | `fr.paris.lutece.portal.service.page.PageEventListener` |
-| `PluginEventListener` | `PluginEvent` | `fr.paris.lutece.portal.service.plugin.PluginEventListener` |
 | `QueryEventListener` (core impl) | `QueryEvent` | `fr.paris.lutece.portal.service.search.QueryEventListener` |
 | `PortletEventListener` | `PortletEvent` | `fr.paris.lutece.portal.service.portlet.PortletEventListener` |
 
@@ -350,9 +348,8 @@ The following listeners are **already migrated to CDI @Observes in lutece-core v
 // BEFORE
 PageEventManager.firePageCreated( page );
 
-// AFTER
-CDI.current( ).getBeanManager( ).getEvent( )
-    .select( PageEvent.class, new TypeQualifier( EventAction.CREATE ) ).fire( pageEvent );
+// AFTER: unqualified, as PageService fires it; the kind travels in the event
+_pageEvent.fire( new PageEvent( page, PageEvent.PAGE_CREATED ) );   // @Inject Event<PageEvent> _pageEvent
 ```
 
 **Example — Plugin observes PageEvent:**
@@ -373,9 +370,12 @@ public class MyPageListener implements PageEventListener
 @ApplicationScoped
 public class MyPageListener
 {
-    public void processPageEvent( @Observes @Type( EventAction.CREATE ) PageEvent event )
+    public void processPageEvent( @Observes PageEvent event )
     {
-        // handle page creation
+        if ( event.getEventType( ) == PageEvent.PAGE_CREATED )
+        {
+            // handle page creation
+        }
     }
 }
 ```

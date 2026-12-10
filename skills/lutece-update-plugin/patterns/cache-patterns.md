@@ -46,7 +46,7 @@ public class MyCacheService extends AbstractCacheableService<String, Object> {
     }
 
     public void processEvent(@Observes MyEvent event) {
-        if (isCacheEnable()) { resetCache(); }
+        resetCache();
     }
 }
 ```

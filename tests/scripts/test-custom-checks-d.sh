@@ -24,9 +24,10 @@ put() {
     printf '%s\n' "$3" > "$T/$1/$2"
 }
 
-# Runs verify-migration once on fixture $1 and keeps its report without colours.
+# Runs verify-migration once on fixture $1 and keeps its report without colours; the templates parse as lutece-core 8.1
+# reads them (HTML output format), the fixtures having no pom.xml to tell it.
 run() {
-    ( cd "$T/$1" && bash "$V" . 2>/dev/null ) | sed 's/\x1b\[[0-9;]*m//g' > "$T/$1.out"
+    ( cd "$T/$1" && LP_PARSE_HTML=1 bash "$V" . 2>/dev/null ) | sed 's/\x1b\[[0-9;]*m//g' > "$T/$1.out"
 }
 
 # Records a failure when check $2 does not answer status $3 on fixture $1.
@@ -75,6 +76,7 @@ put good "$A/good.html" "<@addRequiredBOJsFiles />
 import LuteceAutoComplete from './themes/shared/modules/luteceAutoComplete.js';
 new LuteceAutoComplete( document.getElementById( 'a' ) );
 </script>"
+put good "$A/escaped.html" "<p>\${x?no_esc}</p><script>const t = '\${x?js_string?no_esc}';</script>"
 put good "$S/good.html" "<@addRequiredJsFiles />
 <@addFileInput fieldName='f' handler=handler cssClass='' multiple=true />
 <@addUploadedFilesBox fieldName='f' handler=handler listFiles=listFiles />
@@ -101,6 +103,7 @@ put bad "$A/tm03-ftl.ftl" "<@addUploadedFilesBox
     fieldName='f' />"
 put bad "$S/tm07-info.html" "<#list infos as info><p>\${info.message}</p></#list>"
 put bad "$A/tm09.html" "<#if x>open"
+put bad "$A/tm09-html.html" "<p>\${x?html}</p>"
 put bad "$A/tm10.html" "<@offcanvas id='o' title='t'>body</@offcanvas>"
 put bad "$S/tm10-markup.html" "<button data-bs-toggle=\"offcanvas\" data-bs-target=\"#o\">x</button>"
 put bad "$S/tm11-form.html" "<form action='jsp/site/Portal.jsp' method='post'></form>"
@@ -140,6 +143,7 @@ names bad TM07 "$S/tm07-info.html"
 names bad TM03 "$A/tm03-ftl.ftl"
 names bad TM02 "$S/tm02-url.html"
 names bad TM09 "$A/tm09.html"
+names bad TM09 "$A/tm09-html.html"
 names bad TM10 "admin/plugins/x/tm10.html"
 names bad TM10 "skin/plugins/x/tm10-markup.html"
 names bad TM11 "tm11-form.html"

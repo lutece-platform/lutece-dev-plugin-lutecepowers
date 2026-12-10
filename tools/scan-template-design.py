@@ -77,8 +77,8 @@ Both sides
              ?no_esc: auto-escaping HTML-escapes it a second time -> ${x?js_string?no_esc}
   TD65 WARN  default value followed by an operator without parentheses (x!1 == 1, a && x!0 > 1): FreeMarker 2.3 gives
              the right side of ! a very low precedence, the expression reads x!(1 == 1) and fails at render time
-  TD66 WARN  ?url or ?url_path without a charset: Lutece sets no url_escaping_charset, the page fails at render time
-             -> ?url('UTF-8'), unless the template declares <#setting url_escaping_charset=...>
+  TD66 WARN  ?url or ?url_path without a charset: Lutece before 8.1 sets no url_escaping_charset, the page fails at
+             render time -> ?url('UTF-8'), unless the template declares <#setting url_escaping_charset=...>
   TD68 WARN  a quoted argument to a core macro parameter the macro compares to a number (@input maxlength='${x}'):
              FreeMarker cannot compare a string with a number, the page fails -> x?number or a bare number
   TD69 WARN  a literal id (HTML attribute or macro id=) inside a <#list>: every item emits the same id
@@ -385,7 +385,8 @@ def signature_params(raw):
     if catch_all and catch_all.group(1) != "deprecated":
         return None
     cleaned = strip_strings(raw.replace("...", ""))
-    cleaned = re.sub(r"\[[^\]]*\]|\([^)]*\)|\{[^}]*\}", "", cleaned)
+    cleaned = re.sub(r"\[[^\]]*\]|\([^)]*\)|\{[^}]*\}", "''", cleaned)
+    cleaned = re.sub(r"\s*=\s*", "=", cleaned.replace(",", " "))
     names = set()
     for token in cleaned.split():
         name = token.split("=")[0].strip()
@@ -1008,8 +1009,8 @@ def check_common(text, findings, kind, know):
     for ident, line in picker_id_clashes(text):
         add(findings, "TD64", "WARN", line, "date/time field '%s' shares its id with another control of the template (@input and @select default the id to the name, a hidden @input excepted): the picker binds both and a ghost input appears -> give each control its own id" % ident)
     add_grouped(findings, "TD65", "WARN", default_precedence(text), "default value followed by an operator without parentheses (x!1 == 1, a && x!0 > 1): FreeMarker 2.3 reads x!(1 == 1), the condition gets a number and the page fails with NonBooleanException -> (x!1) == 1, or <#assign> the value first")
-    hits = [] if re.search(r"<#setting\s+url_escaping_charset", text) else [line_of(text, m.start()) for m in re.finditer(r"\?url(?:_path)?\b(?!\s*\()", re.sub(r"<#--.*?-->", lambda c: re.sub(r"[^\n]", " ", c.group(0)), text, flags=re.S))]
-    add_grouped(findings, "TD66", "WARN", hits, "?url without a charset: Lutece's FreeMarker configuration sets no url_escaping_charset, so the built-in throws and the page fails -> ?url('UTF-8')")
+    hits = [] if know.autoescape or re.search(r"<#setting\s+url_escaping_charset", text) else [line_of(text, m.start()) for m in re.finditer(r"\?url(?:_path)?\b(?!\s*\()", re.sub(r"<#--.*?-->", lambda c: re.sub(r"[^\n]", " ", c.group(0)), text, flags=re.S))]
+    add_grouped(findings, "TD66", "WARN", hits, "?url without a charset: Lutece's FreeMarker configuration before 8.1 sets no url_escaping_charset, so the built-in throws and the page fails -> ?url('UTF-8')")
     pickers = {ident for ident, _ in picker_id_clashes(text)}
     lookups = list(id_lookups(text))
     for ident, line in looked_up_id_clashes(lookups):

@@ -102,15 +102,18 @@ Policy and mechanism: `rules/web-bean.md` § CSRF Policy. Migration steps for a 
 2. Remove `SecurityTokenService.MARK_TOKEN` puts, `getSecurityTokenService().getToken()/validate()`, `_securityTokenService` injection and `SecurityTokenService.getInstance()`.
 3. Make sure each form view and its action share the same constant value (`VIEW_CREATE = ACTION_CREATE = "createItem"`), or set `@View(securityTokenAction = ACTION_X)`.
 4. Confirm dialogs: `@View(value = VIEW_CONFIRM_REMOVE, securityTokenAction = ACTION_REMOVE)` redirecting to `AdminMessageService.getMessageUrl(..., TYPE_CONFIRMATION)`; the remove `@Action` needs nothing.
-5. POST actions that cannot carry a form token (external clients, imports validated otherwise): `@Action(value = ACTION_X, securityTokenDisabled = true)`. A GET on an `@Action` follows `lutece.mvc.action.getPolicy` (`rules/web-bean.md`).
-6. Templates: remove `<input type="hidden" name="token" ...>`; the core injects `_csrftoken` into every `<form>`.
-7. One screen, several forms posting different actions: a page carries the token of **one** name, its view's
+5. `@Action(value = ACTION_X, securityTokenDisabled = true)` only on a POST action that cannot carry a form token (an external client, an import validated otherwise) or that changes nothing; never on an action a form of the plugin posts. A GET on an `@Action` follows `lutece.mvc.action.getPolicy` (`rules/web-bean.md`).
+6. Templates: remove `<input type="hidden" name="token" ...>`; the core injects `_csrftoken` into every `<form method="post">`: a form that posts an action declares `method="post"`.
+7. One screen, several forms posting different actions: the page carries the token of **one** name, its view's
    `securityTokenAction` or else the view name (`SecurityTokenHandler.handleToken`), and the filter checks a POST
-   against the action it names (`SecurityTokenFilterAdmin`). Only the form whose action has that name passes; the
-   `securityTokenAction` of an `@Action` changes nothing to the check. Give each other action its own confirmation
-   view (`@View( securityTokenAction = ACTION_Y )`, the core's pattern), or post them all to one dispatch action named
-   like the token. A dispatch action branches on a parameter only one of the forms sends, and every form of the page
-   posts `action=` that name:
+   against the token name of the action it names (`SecurityTokenHandler.resolveTokenAction`). An action posted from a
+   list declares a shared token name, `@Action( value = ACTION_Y, securityTokenAction = TOKEN_Y )`; the forms post the token of
+   the rendering, or one token each when they can be submitted without a new rendering (`rules/web-bean.md`, CSRF
+   Policy). The `@Controller` declares
+   `securityTokenEnabled = true` and its `controllerPath` is the real path of the JSP: the actions are registered
+   under that name. Otherwise give each other action its own confirmation view (`@View( securityTokenAction =
+   ACTION_Y )`), or post them all to one dispatch action named like the token. A dispatch action branches on a
+   parameter only one of the forms sends, and every form of the page posts `action=` that name:
    ```java
    @View( value = VIEW_MANAGE_ASSIGNATIONS, securityTokenAction = ACTION_UPDATE_ASSIGNATIONS )
    public String getManageAssignations( HttpServletRequest request ) { … }
@@ -130,6 +133,25 @@ Policy and mechanism: `rules/web-bean.md` § CSRF Policy. Migration steps for a 
    }
    ```
    Forms never nest: a `<form>` inside another is dropped by the browser, and its fields post with the outer one.
+8. Rename every data parameter named `action_…` or `view_…` (constants, template fields, URLs built in Java, in
+   properties and in SQL): once the bean is a `@Controller`, the dispatch reads it as an action or a view name
+   (`rules/web-bean.md` § Parameter names, MV09). A v7 XPage carrying a return URL in `action_successful` answers 403
+   on every page that receives it; it becomes `success_url`.
+9. A v7 XPage or JSP that chose its page with `action=<name>` (`Portal.jsp?page=x&action=changePassword`): those
+   pages become `@View`s and every URL the project produces says `view=<name>`: Java, templates, mail templates,
+   properties, and the `core_datastore` rows of the SQL scripts (public URLs of an authentication module: the init
+   script and an upgrade script for the installed rows). Left as `action=`, the URL names an action and is refused
+   without a token (403). Links already sent (mails, bookmarks) stay served by an action that only redirects:
+   ```java
+   @Action( value = VIEW_CHANGE_PASSWORD, securityTokenDisabled = true )
+   public XPage doLegacyChangePassword( HttpServletRequest request )
+   {
+       return redirectView( request, VIEW_CHANGE_PASSWORD );
+   }
+   ```
+   A fallback written in `getPage( )` is never reached: the token filter answers before the page is called. Each such
+   GET logs a WARN of `lutece.security` under the default `lutece.mvc.action.getPolicy=log`, and is refused (405) under
+   `refuse` unless `lutece.mvc.action.getPolicy.allowed` lists `<xpage name>:<action>`.
 
 Non-MVC beans (no `@Controller`, portlets): keep `getSecurityTokenService().getToken()/validate()` (inherited accessor), never `SecurityTokenService.getInstance()`.
 
@@ -251,6 +273,9 @@ Traps:
 - **One action name per operation**, and the same one on both sides. A token is one-shot: `validate` removes it from
   the session, so a page showing N rows needs N tokens for the same action — that works, the session holds a set per
   action. Give each operation its own mark (`token_order`, `token_unselect`) so one template can carry several.
+- **Every mutation, not only creation.** A row deletion reached by `<@aButton href='…Do…?id=1'>` is a GET that
+  writes: make it a POST form carrying its token as a hidden field, or a link to a confirmation message whose form
+  posts it (`rules/web-bean.md`, Delete from a list), with its own `validate`; never a token in the URL.
 - **A specific template that opens with `</form>`** (a v7 habit to nest its own forms) closes the core form early: a
   hidden field of the plugin must come *before* that tag, or it lands outside.
 - **The bench's own scenarios break.** Any scenario that drove a mutation by a forged URL now gets refused, and one that

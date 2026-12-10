@@ -46,8 +46,8 @@ class Bundles
         {
             for ( Path f : files.filter( f -> f.getFileName( ).toString( ).endsWith( ".properties" ) ).toList( ) )
             {
-                Properties props = new Properties( );
-                try ( var in = Files.newInputStream( f ) ) { props.load( in ); }
+                Properties props;
+                try ( var in = Files.newInputStream( f ) ) { props = load( in ); }
                 String bundle = name( root.relativize( f ).toString( ) );
                 if ( !fromSources.contains( bundle ) ) byName.merge( bundle, props, Bundles::keepFirst );
             }
@@ -64,8 +64,8 @@ class Bundles
         {
             for ( var entry : file.stream( ).filter( e -> e.getName( ).endsWith( ".properties" ) ).toList( ) )
             {
-                Properties props = new Properties( );
-                try ( var in = file.getInputStream( entry ) ) { props.load( in ); }
+                Properties props;
+                try ( var in = file.getInputStream( entry ) ) { props = load( in ); }
                 String bundle = name( entry.getName( ) );
                 if ( !fromSources.contains( bundle ) ) byName.merge( bundle, props, Bundles::keepFirst );
             }
@@ -74,6 +74,25 @@ class Bundles
         {
             // a jar we cannot open simply contributes no bundle
         }
+    }
+
+    /** A properties file read as ResourceBundle reads it: UTF-8, or ISO-8859-1 when the bytes are not UTF-8. */
+    static Properties load( java.io.InputStream in ) throws java.io.IOException
+    {
+        byte[] bytes = in.readAllBytes( );
+        String text;
+        try
+        {
+            text = java.nio.charset.StandardCharsets.UTF_8.newDecoder( ).onMalformedInput( java.nio.charset.CodingErrorAction.REPORT )
+                .decode( java.nio.ByteBuffer.wrap( bytes ) ).toString( );
+        }
+        catch ( java.nio.charset.CharacterCodingException e )
+        {
+            text = new String( bytes, java.nio.charset.StandardCharsets.ISO_8859_1 );
+        }
+        Properties props = new Properties( );
+        props.load( new java.io.StringReader( text ) );
+        return props;
     }
 
     private static Properties keepFirst( Properties first, Properties second )

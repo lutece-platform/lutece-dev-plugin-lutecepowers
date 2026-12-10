@@ -9,19 +9,18 @@ Read when deciding what a plugin's bench must cover, and when interpreting what 
 
 ## Plugin benches — scope, rules and probes
 
-- **Ports**: `init-e2e.sh` takes the first free slot and shifts every port by 100 (app 18080, db 13306, mail
-  18025, then 18180/13406/18125…). Benches stay up with `KEEP=1`, so a second bench on a fixed default would
-  fail to bind. `--port` forces a slot.
+- **Ports**: the shared server gives each bench its own database and host port (`lpe2e port`); MariaDB and Mailpit
+  are shared by every bench of the machine.
 - **SQL order across plugins**: the site installs every plugin's SQL in one Liquibase run at first boot. A plugin
   whose `init_db` script depends on another plugin's tables carries the `-- lutece runAfter:<plugin>` directive; the
-  harness pins `plugin-liquibase` 2.0.2-SNAPSHOT, which honours it (`LuteceRunAfterComparator`), and
-  `E2E_LIQUIBASE_VERSION` overrides it. Without the directive the inserts run before the tables exist, the install
+  bench takes the latest Lutece 8 `plugin-liquibase`, which honours it (`LuteceRunAfterComparator`);
+  `E2E_LIQUIBASE_VERSION` pins another one. Without the directive the inserts run before the tables exist, the install
   dies at boot, the site answers 500 on every page and the container never turns healthy. Symptom to recognise in
   the container log:
   `Table 'lutece.<x>' doesn't exist [Failed SQL: INSERT INTO <x>]` followed by
   `AdminAuthenticationService._authentication is null` on every request.
-- **Core version**: `tools/gen-site.sh` resolves the lutece-core the plugin's pom really depends on
-  (`mvn dependency:list`), never the parent global-pom version. Pin another one with `E2E_CORE_VERSION` in `e2e.conf`.
+- **Core version**: `tools/gen-site.sh` takes the latest Lutece 8 lutece-core. Pin another one with `E2E_CORE_VERSION`
+  in `e2e.conf`.
 - **Scope**: every inventory element carries `origin` (`target` = the artefact scanned, `env` = the core and the
   other plugins of the assembled site). `summary.md` reports coverage and defects for the target; the environment's
   reds are counted in one separate section. The screens suite still opens everything (a broken core screen is still
@@ -72,7 +71,7 @@ Read when deciding what a plugin's bench must cover, and when interpreting what 
   entry screens to the artefact's inventory paths, its `jsp/admin/plugins/<name>/` tree and its `page=<name>` front
   office; the core's public screens (login, lost password, contact) are skipped. `E2E_SCOPE=all` reopens the whole
   site on purpose. The core bench is unaffected (no `env` element in its inventory).
-- **Mail**: the stack ships a Mailpit sink (`mail` service, UI on `E2E_MAIL_PORT`); the application is pointed at it
+- **Mail**: the shared server runs one Mailpit sink (network alias `mail`); the application is pointed at it
   through MicroProfile Config environment overrides (`MAIL_SERVER`, `MAIL_SERVER_PORT`). Without it every flow that
   sends a mail synchronously dies with `MailConnectException` before writing its row. Scenario oracle:
   `mail: {to: addr, min: 1, subject: text}` (polls up to 15 s, the Lutece mail daemon is asynchronous).

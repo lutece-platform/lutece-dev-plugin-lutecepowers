@@ -49,7 +49,7 @@ Complete templates to copy from. Each one is a real page shape, not a fragment.
 				</@manageFeatureItem>
 				</#list>
 			</@manageFeature>
-			<@paginationAdmin paginator=paginator combo=1 />
+			<#if paginator?? && ( paginator.pagesCount gt 1 || paginator.itemsCount gt 10 )><@paginationAdmin paginator=paginator combo=1 /></#if>
 		<#else>
 			<@empty title='#i18n{plugin.manage_items.noResult}' subtitle=' ' />
 		</#if>
@@ -84,7 +84,7 @@ Several data columns per row and no edit/delete action: `@table`. Rows that are 
 				</@tr>
 				</#list>
 			</@table>
-			<@paginationAdmin paginator=paginator combo=1 />
+			<#if paginator?? && ( paginator.pagesCount gt 1 || paginator.itemsCount gt 10 )><@paginationAdmin paginator=paginator combo=1 /></#if>
 		<#else>
 			<@empty title='#i18n{plugin.manage_data.noResult}' subtitle=' ' />
 		</#if>
@@ -234,7 +234,7 @@ Tabs that navigate to JSPs: `href='jsp/admin/...'` (no `#`, no `@tabPanel`).
 							</@manageFeatureItemColumn>
 						</#if>
 						<@manageFeatureItemColumn auto=true flex=false>
-							<@link href="jsp/admin/plugins/myplugin/ManageItems.jsp?view=modifyItem&amp;id=${item.id}" title="#i18n{portal.util.labelModify}">
+							<@link href="jsp/admin/plugins/myplugin/ManageItems.jsp?view=modifyItem&id=${item.id}" title="#i18n{portal.util.labelModify}">
 								<strong>${item.name!}</strong>
 							</@link>
 							<@p class='my-1'><small>#i18n{plugin.manage_items.labelCreatedBy} <strong>${item.author!}</strong> ${item.creationDate!}</small></@p>
@@ -248,14 +248,14 @@ Tabs that navigate to JSPs: `href='jsp/admin/...'` (no `#`, no `@tabPanel`).
 							</#if>
 						</@manageFeatureItemColumn>
 						<@manageFeatureItemColumn align='end'>
-							<@aButton href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=modifyItem&amp;id=${item.id}' title='#i18n{portal.util.labelModify}' buttonIcon='pencil' hideTitle=['all'] />
-							<@aButton href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=confirmRemoveItem&amp;id=${item.id}' title='#i18n{portal.util.labelDelete}' buttonIcon='trash' hideTitle=['all'] color='danger' />
+							<@aButton href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=modifyItem&id=${item.id}' title='#i18n{portal.util.labelModify}' buttonIcon='pencil' hideTitle=['all'] />
+							<@aButton href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=confirmRemoveItem&id=${item.id}' title='#i18n{portal.util.labelDelete}' buttonIcon='trash' hideTitle=['all'] color='danger' />
 						</@manageFeatureItemColumn>
 					</@manageFeatureItem>
 					</#list>
 				</@manageFeature>
 			</@tform>
-			<#if item_list?size gte 10><@paginationAdmin paginator=paginator combo=1 /></#if>
+			<#if paginator?? && ( paginator.pagesCount gt 1 || paginator.itemsCount gt 10 )><@paginationAdmin paginator=paginator combo=1 /></#if>
 		<#else>
 			<#if permission_create>
 				<@empty title='#i18n{plugin.manage_items.noResult}' iconName='inbox-off' subtitle='#i18n{plugin.manage_items.help}' actionTitle='#i18n{plugin.manage_items.buttonAdd}' actionUrl='jsp/admin/plugins/myplugin/ManageItems.jsp?view=createItem' />
@@ -279,7 +279,7 @@ Tabs that navigate to JSPs: `href='jsp/admin/...'` (no `#`, no `@tabPanel`).
 				<@row id='toolbar-wrapper'>
 					<@columns id='toolbar' class='d-flex justify-content-end align-items-center'>
 						<@button class='me-1 action' type='submit' size='' buttonIcon='check me-2' title='#i18n{plugin.modify_item.labelSave}' id='action_save' name='action_save' hideTitle=['xs','sm', 'md', 'lg'] />
-						<@aButton class='me-1' href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=confirmRemoveItem&amp;id=${item.id}' color='danger' title='#i18n{portal.util.labelDelete}' buttonIcon='trash' hideTitle=['xs','sm', 'md', 'lg'] size='' />
+						<@aButton class='me-1' href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=confirmRemoveItem&id=${item.id}' color='danger' title='#i18n{portal.util.labelDelete}' buttonIcon='trash' hideTitle=['xs','sm', 'md', 'lg'] size='' />
 						<@aButton class='me-1' href='jsp/admin/plugins/myplugin/ManageItems.jsp?view=previewItem&id=${item.id}' title='#i18n{plugin.modify_item.labelPreview}' hideTitle=['xs','sm', 'md', 'lg'] color='light' size='' buttonIcon='eye' />
 						<@button type='button' class='me-1' title='#i18n{plugin.modify_item.labelProperties}' buttonIcon='cog me-2' hideTitle=['xs','sm', 'md', 'lg'] params={'data-bs-toggle': 'modal', 'data-bs-target': '#item-properties'} />
 					</@columns>

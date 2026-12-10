@@ -48,6 +48,14 @@ names those that answer nothing. It reads templates, `.js`, `.java`, `.xml` and 
 to its literal, and sorts what it cannot settle apart: a key built from a variable, and a key whose bundle
 belongs to a plugin this webapp does not carry.
 
+## Whose keys a template uses
+
+A plugin ships a default value for every key its templates use: a key of its own bundle, of the core (`portal.`), or
+of a plugin declared as a dependency in its `pom.xml`. A key of a plugin it does not depend on answers nothing on a
+site without that plugin. A site then overrides any value in a bundle of the same name under `WEB-INF/conf/override/`
+(`path.i18n.override`, read by `I18nService`). A test can walk the templates and check each key against these
+bundles (plugin-kibana `KibanaDashboardRenderTest.testTemplateKeysExistInPluginOrDependencies`).
+
 ## Editing a bundle
 
 - **Both languages, always.** A key added to `x_messages.properties` and forgotten in `x_messages_fr.properties`

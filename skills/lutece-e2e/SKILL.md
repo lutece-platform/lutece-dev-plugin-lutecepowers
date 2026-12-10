@@ -62,8 +62,8 @@ Read these only when the case applies — none is needed for a plain bench.
   The v7 data is proven kept by a witness row of `seed7-*.sql` asserted with the `v7_witness` step: exactly 1 on a
   database born in v7 (the core changeset 7.9.9-8.0.0 in `DATABASECHANGELOG`), exactly 0 on a fresh install, against a
   value written in the query.
-- **External systems** (CAS, OIDC, identity store, notifygru, ANTS, CRM, TIPI, Solr, Elasticsearch) and **running
-  against a deployed instance** (`external`): [reference/external-systems.md](reference/external-systems.md).
+- **External systems** (CAS, OIDC, identity store, notifygru, ANTS, CRM, TIPI, Solr, Elasticsearch):
+  [reference/external-systems.md](reference/external-systems.md). A run against an instance deployed elsewhere is not supported.
 - **Scope of a plugin bench** — what extra artefacts to assemble (`E2E_PLUGINS`, `E2E_ENABLE`), front-office
   coverage, how the mechanics measure: [reference/scope.md](reference/scope.md). Read at PHASE 1.
 - **How the shared bench works and why each choice**: [reference/DESIGN.md](reference/DESIGN.md).
@@ -238,6 +238,12 @@ unknown-id call answered gracefully. If the artefact enforces rights of its own,
 bench's own** `harness/db/seed-<target>.sql` and prove the refusal with it — the generic harness seeds no such
 account, because who is restricted from what is a property of the target. `templates/scenarios-negative-example.yaml`
 is the model.
+Seed that account with `reset_password=0`: a user created in the back office, or whose password another
+administrator set, must change it at first login when the advanced security parameters force it (`AdminUserJspBean`,
+`AdminUserService.isPasswordChangeForcedAfterReset`); the `login` step then lands on `ModifyDefaultUserPassword.jsp`
+and every screen after it redirects there. A helper that creates the account through the screens changes the
+password on that screen, then signs in again. A refused login is never retried: failures lock the access code, and
+the address too when `access_failures_max_ip` is set (`LuteceDefaultAdminAuthentication`).
 
 **A defect of the core the plugin must not work around** is
 proven by its scenario with `core_defect: "<the defect>"`: the report lists it under the core defects not handled

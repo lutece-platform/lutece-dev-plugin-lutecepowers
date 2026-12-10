@@ -78,7 +78,7 @@ import jakarta.enterprise.inject.Instance;
 import fr.paris.lutece.plugins.search.solr.indexer.SolrIndexer;
 import fr.paris.lutece.plugins.search.solr.indexer.SolrItem;
 import fr.paris.lutece.plugins.search.solr.business.field.Field;
-import fr.paris.lutece.plugins.search.solr.service.SolrIndexerService;
+import fr.paris.lutece.plugins.search.solr.indexer.SolrIndexerService;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 
 @ApplicationScoped
@@ -417,7 +417,7 @@ No daemon, no DAO, no SQL table needed — plugin-solr provides all infrastructu
 |------|----------------|
 | SolrIndexer interface (9 methods) | `~/.lutece-references/lutece-search-plugin-solr/src/java/**/indexer/SolrIndexer.java` |
 | SolrItem API (dynamic fields) | `~/.lutece-references/lutece-search-plugin-solr/src/java/**/indexer/SolrItem.java` |
-| SolrIndexerService (write, commit) | `~/.lutece-references/lutece-search-plugin-solr/src/java/**/service/SolrIndexerService.java` |
+| SolrIndexerService (write, commit) | `~/.lutece-references/lutece-search-plugin-solr/src/java/**/indexer/SolrIndexerService.java` |
 | CDI event listener (plugin-solr) | `~/.lutece-references/lutece-search-plugin-solr/src/java/**/indexer/SolrEventRessourceListener.java` |
 | Complete indexer (forms-solr) | `~/.lutece-references/lutece-search-module-forms-solr/src/java/**/SolrFormsIndexer.java` |
 | Plugin init (forms-solr) | `~/.lutece-references/lutece-search-module-forms-solr/src/java/**/FormsSolrPlugin.java` |

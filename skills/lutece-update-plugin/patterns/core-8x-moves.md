@@ -11,7 +11,7 @@ reference clone: an open range `[8.0.0,)` resolves the latest core available.
 | `XmlTransformerService`, `XslExportService`, the XSL rendering of portlets, tables `core_style`, `core_stylesheet`, `core_style_mode_stylesheet` | `plugin-xmltransformer` | A portlet is ported to HTML (`mvc-patterns.md` §10) and the SQL writing `core_style*` is removed. A plugin that keeps XSL declares `plugin-xmltransformer` (same package, same `new XmlTransformerService( )`), puts `-- lutece runAfter:xmltransformer` on the install scripts that write those tables, and guards the old upgrade statements with a precondition. `rules/sql-liquibase.md`; checks `XT01`, `XT02`, `XT03`. |
 | `ContentService extends AbstractCacheableService` | `ContentService` is a plain abstract class in v8: `initCache`, `getFromCache`, `putInCache`, `isCacheEnable` are gone | Drop the cache, or move it to a cache service of its own (`lutece-cache` skill). Check `CS02`. |
 | `fr.paris.lutece.portal.service.parser.Parser` and `ParserException` | `library-core-utils` (a transitive dependency of the core; the package name still says `portal`) | Resolves as before; know where it lives before reporting it missing. Resolve implementations through `Instance<Parser>` and test `isResolvable()`: a site without a parsing plugin has none. |
-| `library-jmx-api` | No longer a dependency of the core | A plugin implementing `MBeanExporter` declares it (`config-migrator.md` step 13). |
+| `library-jmx-api` | No longer a dependency of the core | A plugin implementing `MBeanExporter` declares it (`steps/1-config.md`, pom.xml). |
 | Spring (`SpringContextService`, `*_context.xml`) | Gone | CDI (`cdi-patterns.md`). |
 | EhCache API | JCache through `AbstractCacheableService` | `cache-patterns.md`. |
 

@@ -25,7 +25,7 @@ Use exclusively Bootstrap 5 utility classes and components. No custom CSS unless
 ## JavaScript — Vanilla Only, No jQuery
 
 - The site frameset does NOT load jQuery (`page_frameset.html`: "jQuery JS is no more included", loaded only when the optional `library-theme-jquery` provides `commons_theme_jquery.html`). Any `$`/`jQuery` call fails at runtime.
-- **NEVER** use jQuery (`$`, `jQuery`, `$.ajax`, `.click()`, `.on()`, etc.)
+- New code never uses jQuery (`$`, `jQuery`, `$.ajax`, `.click()`, `.on()`, etc.); jQuery already in a template follows the decision below
 - Use native DOM APIs: `document.querySelector`, `addEventListener`, `fetch`, `classList`, `dataset`
 - Use ES6+: `const`/`let`, arrow functions, template literals, destructuring, `async`/`await`
 - Code that depends on a jQuery plugin (DataTables, Select2, jQuery UI, Cropper, suggestPOI…) cannot be converted mechanically. Decide mechanically instead:
@@ -45,13 +45,16 @@ Use exclusively Bootstrap 5 utility classes and components. No custom CSS unless
 
 - Icons: `@cIcon` or Tabler icon classes (`ti ti-*`)
 - Null safety in Freemarker: always `${value!}`
+- A template reads only the keys its own model holds. A template rendered apart (a step, a fragment, each with its `Map`) does not see the model of the page around it: `<#if user??>` is then always false and the block never shows. Put the key in the model of the template that reads it.
+- A datastore key read with `#dskey{key}` exists on every site: inserted by the `init_core_*` script and by an upgrade script (`rules/sql-liquibase.md`). A missing key prints `DS Value Missing` (WARN `Datastore Key missing` in the log), in a `class` attribute as well.
 - i18n: `#i18n{prefix.key}` — reuse `portal.util.*` keys from `~/.lutece-references/lutece-core` when possible (see `rules/template-back-office.md` for the list of existing keys)
-- Forms: no `_csrftoken` hidden field, the core injects it into every `<form>` when the XPage `@Controller` has `securityTokenEnabled = true` (see `rules/web-bean.md`)
+- Forms: no `_csrftoken` hidden field, the core injects it into every `<form method="post">` when the XPage `@Controller` has `securityTokenEnabled = true` (see `rules/web-bean.md`)
 
 ## Forms and dialogs (blocking)
 
 - **Every form is `<@cForm>`** (`verify-migration.sh` TM11, `scan-template-design.py` TD49): it loads the core `theme-form-validation` by default. Never `foValidation=false`, never a raw `<form>`.
 - **No offcanvas** (TM10, TD48): content of the page goes in `<@cModal title id>`; the macro suffixes the id, so `id='search'` is opened by `data-bs-toggle="modal" data-bs-target="#searchModal"`. Another page is reached by a plain link (`@cLink`, `@cBtn href`).
+- **A button that does not submit is `type='button'`**: `@cBtn` defaults to `type='submit'`, as a raw `<button>` does, so inside a form a button that closes a modal or toggles a block submits the form.
 - **No inline form** (TM12, TD50): never three visible fields or more side by side (`form-inline`, `d-flex` on a form, a `@cRow` with three `@cCol` or more that each carry a text field). Two columns are fine.
 
 ## Model Messages — Null-Safety and Value Types (MANDATORY)
@@ -80,11 +83,11 @@ library-freemarker), whatever its extension: `.html`, `.ftl`, `.txt`, `.xml` (a 
 | Goal | Do not write | Write |
 |---|---|---|
 | Attributes of a macro element | `params='data-x="1"'`, a captured block, a string variable (TM14: the rendering fails) | a map: `params={'data-x': '1', 'aria-label': label}` |
-| A class, a style, an event handler, a URL, an attribute the macro writes itself, on a macro element | `params={'class': …}`, `{'style': …}`, `{'onclick': …}`, `{'href'/'src'/'formaction': …}`, `{'id': …}` beside `id=` (TM15: refused) | `class=` of the macro; a theme class; the macro parameter; a raw element (`<span style="width:${w}%">`, `<button formaction="${url}">`), whose `${…}` is escaped |
-| A behaviour (`onclick`, `onchange`, `onerror`, `href="javascript:…"`) | an event handler attribute or a `javascript:` URL, in raw HTML or in `params` | `data-lutece-action`: `back`, `close`, `hide-parent`, `skip` on a link or a button, `submit` on a field (submits its form on change); `data-lutece-confirm="message"`; `data-lutece-fallback-src="url"` on an image (`themes/{admin,skin}/shared/js/util/lutece-actions.js`, loaded by both themes). Anything else: `addEventListener` in the page script |
-| A URL that comes from data (a site property, a stored link) | `href="${url}"`: escaping does not stop a `javascript:` URL (TM21) | `href="${safeUrl(url)}"` (relative, http, https, mailto, tel; `'#'` otherwise, or `safeUrl(url, fallback)`); in CSS `url('${cssUrl(url)}')` |
+| A class, a style, an event handler, a URL, an attribute the macro writes itself, on a macro element | `params={'class': …}`, `{'style': …}`, `{'onclick': …}`, `{'href'/'src'/'formaction': …}`, `{'id': …}` beside `id=` (TM15: refused) | `class=` of the macro; a theme class; the macro parameter; a raw element (`<span style="width:${w?c}%">` for a number, `<button formaction="${url}">`), whose `${…}` is escaped |
+| A behaviour (`onclick`, `onchange`, `onerror`, `href="javascript:…"`) | an event handler attribute or a `javascript:` URL, in raw HTML or in `params` | `data-lutece-action`: `back`, `close`, `hide-parent` on a link or a button, `skip` on a link whose `href` is `#id`, `submit` on a field (submits its form on change); `data-lutece-confirm="message"`; `data-lutece-fallback-src="url"` on an image (`themes/{admin,skin}/shared/js/util/lutece-actions.js`, loaded by both themes). Anything else: `addEventListener` in the page script |
+| A URL that comes from data (a site property, a stored link) | `href="${link.url}"`: escaping does not stop a `javascript:` URL (TM21 reports a URL read from data) | `href="${safeUrl(url)}"` (relative, http, https, mailto, tel; `'#'` otherwise, or `safeUrl(url, fallback)`); in CSS `url('${cssUrl(url)}')` |
 | A conditional attribute | `cond?then('aria-current="true"', '')` | `cond?then({'aria-current': 'true'}, {})` |
-| HTML the application renders (a sub-template, a captcha, a list of rows) | `model.put( MARK_X, strHtml )` (AE01: shown as text); `<#noautoesc>` | `model.put( MARK_X, HtmlMarkup.of( strHtml ) )`, `HtmlMarkup.ofAll( list )`; in the template, `${x?no_esc}` (core `admin/features/assign_users_right.html`: `${attribute.getHtmlFormSearchAttribute( … )?no_esc}`) |
+| HTML the application renders (a sub-template, a captcha, a list of rows) | `model.put( MARK_X, strHtml )` (AE01: shown as text); `<#noautoesc>` | `model.put( MARK_X, HtmlMarkup.of( strHtml ) )`, `HtmlMarkup.ofAll( list )`; in the template, `${x}` (a markup value is not escaped again); a String of HTML a model method returns is `?no_esc`, listed in the guard test (core `admin/features/assign_users_right.html`: `${attribute.getHtmlFormSearchAttribute( … )?no_esc}`) |
 | Rich text stored by a user or an admin (editor, BBCode rendered to HTML) | `${x?no_esc}` on a value nobody cleaned; `${page.htmlContent}` (TM19: the tags show as text) | `${richText(x!)}` (sanitized markup) in the template, or `HtmlMarkup.ofSanitized( x )` in Java |
 | Print markup a template captured | `${p?no_esc}` | `${p}`: a capture is markup already |
 | Read a captured block as text | `p?trim`, `p == ''`, `default_value=p` (TM16: fails) | `p?markup_string?trim`, `p?has_content`, or assign the string itself: `<#assign v = cond?then(a?c, '-1')>` |
@@ -105,6 +108,9 @@ body the parameter hides the macro (TM17). A macro parameter is not the attribut
 (the `role` of `cForm` writes `aria-label`; a real `role` goes in `params={'role': 'search'}`). After a template change
 on a running bench, the template cache keeps the old version for `service.freemarker.templateUpdateDelay` seconds:
 check the rendered page, not the source.
+
+The rest of the escaping contract (where a value may be markup, rich text, sanitized HTML, message arguments, render
+tests): `rules/freemarker-escaping.md`.
 
 ## i18n resolution order
 
