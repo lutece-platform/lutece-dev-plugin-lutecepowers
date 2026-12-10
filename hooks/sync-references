@@ -52,15 +52,17 @@ command -v git >/dev/null 2>&1 || exit 0
 mkdir -p "$TARGET" || exit 0
 [ -n "$(find "$STAMP" -mmin -60 2>/dev/null)" ] && exit 0
 
-# Pulls one repository if present, otherwise clones it shallowly, then refreshes every v7 branch it has upstream and,
-# for lutece-core, its Lutece 8 release tags, then checks lutece-core out on its latest 8.0.x release.
+# Resets one repository to its upstream branch, even after a history rewrite and dropping local changes, or clones it
+# shallowly if absent, then refreshes every v7 branch it has upstream and, for lutece-core, its Lutece 8 release tags,
+# then checks lutece-core out on its latest 8.0.x release.
 # Args: target dir, "name" or "org/name", v8 branch, default org.
 sync_one() {
   local entry="$2" org="$4" name dir tag
   case "$entry" in */*) org="${entry%%/*}"; name="${entry##*/}" ;; *) name="$entry" ;; esac
   dir="$1/$name"
   if [ -d "$dir/.git" ]; then
-    git -C "$dir" pull -q --ff-only 2>/dev/null
+    git -C "$dir" fetch -q --depth 1 origin "+refs/heads/$3:refs/remotes/origin/$3" 2>/dev/null || return 1
+    git -C "$dir" checkout -q -f -B "$3" "origin/$3" 2>/dev/null || return 1
   else
     rm -rf "$dir" 2>/dev/null
     git clone -q --depth 1 --branch "$3" --single-branch "https://github.com/$org/$name.git" "$dir" 2>/dev/null || return 1
