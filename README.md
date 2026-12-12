@@ -1,7 +1,7 @@
 # Lutecepowers
 
 Makes a coding agent work the Lutece 8 way: skills it follows step by step, rules applied to the files it edits,
-and scripts that check everything a machine can check. Claude Code, Codex, Cursor, Grok Build and OpenCode.
+and scripts that check everything a machine can check. Claude Code, Codex, Cursor, Grok Build, OpenCode and Antigravity.
 
 ## Before you start
 
@@ -29,6 +29,7 @@ and scripts that check everything a machine can check. Claude Code, Codex, Curso
 | Cursor | clone the repository, then `cursor-agent --plugin-dir <clone>` |
 | Grok Build | `grok plugin install https://github.com/lutece-platform/lutece-dev-plugin-lutecepowers --trust` |
 | OpenCode | see [the OpenCode install](docs/how-it-works.md#opencode) |
+| Antigravity | `agy plugin install https://github.com/lutece-platform/lutece-dev-plugin-lutecepowers` |
 
 ### Channels (Claude Code)
 

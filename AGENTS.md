@@ -1,6 +1,6 @@
 # Working on Lutecepowers
 
-This repository is a plugin for coding agents (Claude Code, Codex, Cursor, Grok Build, OpenCode) that helps develop and migrate Lutece 8 plugins. Its content is prose the agents read, so precision matters more than volume.
+This repository is a plugin for coding agents (Claude Code, Codex, Cursor, Grok Build, OpenCode, Antigravity) that helps develop and migrate Lutece 8 plugins. Its content is prose the agents read, so precision matters more than volume.
 
 ## Ground truth
 

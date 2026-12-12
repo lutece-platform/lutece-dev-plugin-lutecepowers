@@ -68,6 +68,14 @@ ln -s ~/.config/opencode/lutece-dev-plugin-lutecepowers/.opencode/plugins/lutece
 
 OpenCode loads every plugin file found in `~/.config/opencode/plugins/`. Requires `bash` on the PATH.
 
+### Antigravity
+
+```bash
+agy plugin install https://github.com/lutece-platform/lutece-dev-plugin-lutecepowers
+```
+
+Imports the Claude Code manifest (skills, rules, agent and hooks) into `~/.gemini/config/plugins/lutecepowers-v8` and enables it. Start a new session for it to take effect; re-run the same command to update. `agy plugin list` lists installed plugins.
+
 ## What happens at session start
 
 A single hook script, `hooks/session-start`, runs on every coding agent that supports session hooks. It:
