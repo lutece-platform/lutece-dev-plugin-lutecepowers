@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# macro-notice — Stop hook: tells the agent, once per change, which macro tests of lutece-e2e its change of a plugin can
+# break, so that a change green on the bench is not handed over red on those tests.
+#
+# Silent unless all of these hold: the project is a Lutece plugin or module in git; its shipped sources (src/java,
+# webapp, pom.xml) differ from their base; a clone of lutece-e2e with its coverage index is on the machine
+# (E2E_MACRO_REPO, else the one lpe2e macro keeps: the hook never reaches the network); the change selects at least one
+# test; lpe2e macro has not already judged this very change (e2e/artifacts/macro/result.json carries its key). Then it
+# blocks the stop once, with the tests and the command; the same change never blocks twice (the key is recorded in the
+# git directory). Antigravity reads neither exit 2 nor stderr: there it answers {"decision":"continue"} with the reason.
+set -uo pipefail
+
+AGY=false
+if [ -n "${ANTIGRAVITY_CONVERSATION_ID:-}" ] && [ -z "${CLAUDE_PLUGIN_ROOT:-}" ]; then
+    AGY=true
+    CWD=$(python3 -c 'import json, sys; sys.stdout.write(json.load(sys.stdin).get("cwd") or "")' 2>/dev/null)
+    cd "${CWD:-.}" 2>/dev/null || exit 0
+fi
+
+ROOT="${CLAUDE_PLUGIN_ROOT:-${PLUGIN_ROOT:-}}"
+IMPACT="$ROOT/skills/lutece-e2e/tools/macro-impact.py"
+[ -f "$IMPACT" ] || exit 0
+TOP=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+cd "$TOP" || exit 0
+grep -qE '<packaging>lutece-plugin</packaging>' pom.xml 2>/dev/null || exit 0
+REPO="${E2E_MACRO_REPO:-${LUTECEPOWERS_E2E_HOME:-$HOME/.lutecepowers-e2e}/macro/lutece-e2e}"
+[ -f "$REPO/lutece-e2e-tests/scripts/coverage-index.py" ] || exit 0
+
+KEY=$(timeout 20 python3 "$IMPACT" . --key 2>/dev/null) || exit 0
+[ -n "$KEY" ] || exit 0
+STAMP="$(git rev-parse --git-dir)/lutecepowers-macro-notice"
+[ "$(cat "$STAMP" 2>/dev/null)" = "$KEY" ] && exit 0
+if [ -f e2e/artifacts/macro/result.json ] && grep -q "\"diff_key\": \"$KEY\"" e2e/artifacts/macro/result.json; then
+    exit 0
+fi
+
+OUT=$(timeout 90 python3 "$IMPACT" . --macro-repo "$REPO" --json 2>/dev/null) || exit 0
+echo "$KEY" > "$STAMP"
+MSG=$(printf '%s' "$OUT" | python3 -c '
+import json, sys
+r = json.load(sys.stdin)
+if not r["tests"]:
+    sys.exit(1)
+classes = list(r["classes"])
+print("This change of %s reaches screens that %d macro test(s) of lutece-e2e go through (%d class(es)): %s%s." % (
+    r["plugin"], len(r["tests"]), len(classes), ", ".join(classes[:8]), ", ..." if len(classes) > 8 else ""))
+if r["uncovered"]:
+    print("Changed screens no macro test covers: %s." % ", ".join(r["uncovered"][:8]))
+print("Before handing the change over, play them on the bench and read artifacts/macro/summary.md:")
+print("  KEEP=1 lpe2e   (or lpe2e up), then lpe2e macro")
+print("A test red with the change only is the user'"'"'s decision: a behaviour changed on purpose (update the test in")
+print("lutece-e2e, in a pull request tied to this one) or a regression (fix the plugin). This notice is given once per change.")
+') || exit 0
+if $AGY; then
+    printf '%s' "$MSG" | python3 -c 'import json, sys; print(json.dumps({"decision": "continue", "reason": sys.stdin.read()}))'
+    exit 0
+fi
+echo "$MSG" >&2
+exit 2

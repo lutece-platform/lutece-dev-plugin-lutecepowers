@@ -66,6 +66,10 @@ Read these only when the case applies — none is needed for a plain bench.
   [reference/external-systems.md](reference/external-systems.md). A run against an instance deployed elsewhere is not supported.
 - **Scope of a plugin bench** — what extra artefacts to assemble (`E2E_PLUGINS`, `E2E_ENABLE`), front-office
   coverage, how the mechanics measure: [reference/scope.md](reference/scope.md). Read at PHASE 1.
+- **The macro tests of lutece-e2e a change can break** (`lpe2e macro`): which tests of the
+  [lutece-e2e](https://github.com/lutece-platform/lutece-e2e) repository go through the screens the change touches,
+  played on the bench, each red sorted between the base and the change: [reference/macro.md](reference/macro.md).
+  Read before handing over any change of a plugin those tests cover.
 - **How the shared bench works and why each choice**: [reference/DESIGN.md](reference/DESIGN.md).
   Read before changing the bench. Its § Traps lists the platform traps the bench already works around — do not
   re-diagnose them; fix the bench if one resurfaces.
@@ -79,6 +83,7 @@ run and for the last one. In between, a fix is applied and checked by `lpe2e wat
 |---|---|---|
 | *(none)*, `all` | build if needed, start, inventory, crawl, smoke, suites, perf, report, visual review, stop | first and last run |
 | `watch` | the hot loop on a running bench (`KEEP=1 lpe2e` first): a web file or a test page of `e2e/harness/site/webapp` is served at once, a Java method body is redefined in the running JVM, anything else (bundles included) packages the jar and webapp zip again and restarts the JVM; then the tests the change can break (a changed scenario file: its scenarios), then every suite | while fixing |
+| `macro` | the macro tests of lutece-e2e the change of the project (diff against its base, uncommitted changes included) can break, played on the running bench; the red ones played again on the base; `artifacts/macro/summary.md`, exit 13 when one is red with the change only ([reference/macro.md](reference/macro.md)) | before handing over a change of a plugin lutece-e2e covers |
 | `selftest` | proves on a running bench that `watch` misses no bug: a baseline verdict, then a template bug and a Java bug injected through `watch`'s own path right after a render, each required red, reverted and required green; the sources are restored; `SELFTEST PASSED` or exit 1 | after changing the hot loop, or before trusting it on a new project |
 | `build` | packages the artefact and lays out the bench site (the assembled site is cached) | after a source change, to work step by step |
 | `up` | builds when the sources changed, starts the bench on a fresh database, waits for the application, seeds | to work step by step |
