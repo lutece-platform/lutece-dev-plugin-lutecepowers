@@ -55,7 +55,8 @@ Jakarta namespace of `web.xml` (WB01).
   template is a page include.
 - A plugin implementing `ILocalizedSitePropertiesGroup` needs, per property, `site_property.<key>.group=<group>` and
   `site_property.<group>.group.title=<heading>` in its default bundle, or the v8 back office shows an empty tab. Model:
-  the core's `site_messages.properties`.
+  the core's `site_messages.properties`. A site that inserts keys of such a plugin declares them in the plugin's
+  bundle override (`site_check.py`, SI90).
 
 ## i18n bundles
 

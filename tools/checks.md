@@ -481,6 +481,7 @@ each difference (`- key|plugin|file|profile <id>: <reason>`). Rules and evidence
 | SI87 | WARN | Key the static model resolves otherwise than the running site (`config --against`) | runtime dump | effective configuration |
 | SI88 | FAIL | Two plain CDI beans of the war under one name (`@Named` without value on classes of the same simple name in two plugins): the site does not deploy, WELD-001414 | class-file annotations (needs --war) | jars of the war |
 | SI89 | FAIL | Install script of the war (theme, site, pack) inserting a `core_datastore` key the core's `init_db_lutece_core.sql` already inserts, without a `DELETE` first: a new database fails on the duplicate key | `INSERT INTO core_datastore` (needs --war) | WEB-INF/classes/sql/**/init_*.sql |
+| SI90 | WARN / INFO | `<plugin>.site_property.<key>` datastore key a script of the war runs inserts, for a plugin whose classes name the prefix `<plugin>.site_property.` (an `ILocalizedSitePropertiesGroup` such as sitelabels), with no `site_property.<key>.group` in any file of the plugin's bundle, its override included: the core's `modify_properties.html` skips a property without a group, the key is missing from the back office tab (WARN); a group the bundle names without `site_property.<group>.group.title`: its block shows no heading (INFO) | `INSERT INTO core_datastore` (needs --war) | WEB-INF/classes/sql, plugin bundles, conf/override |
 
 ---
 
