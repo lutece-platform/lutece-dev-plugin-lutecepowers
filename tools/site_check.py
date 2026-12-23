@@ -925,91 +925,6 @@ def check_fresh_datastore(war, out):
                     "a new database fails on the duplicate key; DELETE the key first, or UPDATE it")
 
 
-SITE_PROPERTY_KEY = re.compile(r"\(\s*'((?!portal\.)([a-z0-9]+)\.site_property\.[A-Za-z0-9_.]+)'\s*,")
-SQL_STATEMENT = re.compile(r"^\s*(INSERT|DELETE|UPDATE|CREATE|ALTER|DROP|GRANT)\b", re.I | re.M)
-
-
-def datastore_inserts(text):
-    """The `<plugin>.site_property.*` keys the INSERT INTO core_datastore statements of a SQL text insert, every row of
-    a multi-row VALUES included. A statement runs to the next statement keyword at the start of a line, not to the next
-    `;`: an HTML value carries entities such as `&nbsp;`."""
-    keys = set()
-    starts = [m.start() for m in SQL_STATEMENT.finditer(text)] + [len(text)]
-    for begin, end in zip(starts, starts[1:]):
-        chunk = text[begin:end]
-        if re.match(r"\s*INSERT\s+INTO\s+core_datastore\b", chunk, re.I):
-            keys.update(m.group(1) for m in SITE_PROPERTY_KEY.finditer(chunk))
-    return keys
-
-
-def plugin_bundle(war, plugin):
-    """key -> value of the i18n bundle of a plugin in a war, every language file merged: its jar, then WEB-INF/classes,
-    then the override directory I18nService reads first (path.i18n.override, /WEB-INF/conf/override/ by default), a
-    later file winning. None when the war ships no file of that bundle."""
-    rel = f"fr/paris/lutece/plugins/{plugin}/resources/"
-    name = re.compile(rf"{re.escape(plugin)}_messages(_[A-Za-z_]+)?\.properties")
-    values, found = {}, False
-    for jar in war.jars():
-        try:
-            with zipfile.ZipFile(jar) as z:
-                for n in z.namelist():
-                    if n.startswith(rel) and name.fullmatch(n[len(rel):]):
-                        found = True
-                        values.update(parse_properties(z.read(n).decode("latin-1")))
-        except zipfile.BadZipFile:
-            continue
-    override = (war.effective().get("path.i18n.override") or (None, ""))[0] or "/WEB-INF/conf/override/"
-    for base in (war.path / "WEB-INF/classes", war.path / override.strip("/")):
-        d = base / rel
-        for f in sorted(d.glob("*.properties"), key=lambda f: (f.name != f"{plugin}_messages.properties", f.name)) if d.is_dir() else []:
-            if name.fullmatch(f.name):
-                found = True
-                values.update(read_properties(f))
-    return values if found else None
-
-
-def check_site_property_groups(war, out):
-    """SI90: a `<plugin>.site_property.<key>` datastore key a SQL script of the war runs (war_sql: the Liquibase-managed
-    scripts, not an example_*.sql) inserts, for a plugin whose classes
-    name the prefix `<plugin>.site_property.` (the getDatastoreKeysPrefix of an ILocalizedSitePropertiesGroup, such as
-    sitelabels), while no file of the plugin's bundle declares `site_property.<key>.group`: the core's
-    modify_properties.html skips a property whose group is empty, so the key is missing from the back office tab and
-    nothing says so (WARN). A group the bundle names without `site_property.<group>.group.title` shows no heading (INFO).
-    A site declares those keys in the override of the plugin's bundle
-    (WEB-INF/conf/override/fr/paris/lutece/plugins/<plugin>/resources/<plugin>_messages.properties)."""
-    inserted = {}
-    for f in war_sql(war).values():
-        for key in datastore_inserts(f.read_text(encoding="utf-8", errors="replace")):
-            inserted.setdefault(key, str(f.relative_to(war.path)).replace(os.sep, "/"))
-    if not inserted:
-        return
-    strings = war.strings()
-    by_plugin = {}
-    for key in inserted:
-        plugin = key.split(".", 1)[0]
-        if f"{plugin}.site_property." in strings and not key.endswith((".select.options", ".radio.options")):
-            by_plugin.setdefault(plugin, []).append(key)
-    for plugin, keys in sorted(by_plugin.items()):
-        bundle = plugin_bundle(war, plugin)
-        if bundle is None:
-            continue
-        where = f"WEB-INF/conf/override/fr/paris/lutece/plugins/{plugin}/resources/{plugin}_messages.properties"
-        group = {k: (bundle.get("site_property." + k.split(".site_property.", 1)[1] + ".group") or "").strip() for k in keys}
-        missing = sorted(k for k, g in group.items() if not g)
-        if missing:
-            scripts = sorted({inserted[k] for k in missing})
-            shown = ", ".join(missing[:5]) + (f", … ({len(missing)} keys)" if len(missing) > 5 else "")
-            out.add("WARN", "SI90", f"{shown}: inserted by {scripts[0]}{' and other scripts' if len(scripts) > 1 else ''}, "
-                    f"no file of the {plugin} bundle gives site_property.<key>.group: the back office tab (Site properties) "
-                    f"does not show the key; add site_property.<key>=<label>, .group=<group>, .order=<n> to the {plugin} bundle, "
-                    f"or, for a plugin the site does not own, to {where}")
-        groups = {v.strip() for k, v in bundle.items() if k.startswith("site_property.") and k.endswith(".group") and v.strip()}
-        untitled = sorted(g for g in groups if not bundle.get(f"site_property.{g}.group.title", "").strip())
-        if untitled:
-            out.add("INFO", "SI90", f"{plugin} groups without site_property.<group>.group.title: " + ", ".join(untitled) +
-                    f"; their block shows no heading ({where})")
-
-
 def duplicate_keys(before, after):
     """Datastore keys a component script of the takeover inserts without deleting them first while a core upgrade of
     the takeover inserts them too: once the core goes first, the insert hits a duplicate key. Script path -> keys."""
@@ -1171,7 +1086,6 @@ def check_conf(site, war, out):
         check_class_values(war, out)
         check_bean_names(war, out)
         check_fresh_datastore(war, out)
-        check_site_property_groups(war, out)
         check_profiles(site, war, out)
 
 

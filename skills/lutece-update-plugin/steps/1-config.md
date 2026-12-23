@@ -54,9 +54,9 @@ Jakarta namespace of `web.xml` (WB01).
   supply a default); the symptom is otherwise a FreeMarker "null or missing" far away, a 500 on every page when the
   template is a page include.
 - A plugin implementing `ILocalizedSitePropertiesGroup` needs, per property, `site_property.<key>.group=<group>` and
-  `site_property.<group>.group.title=<heading>` in its default bundle, or the v8 back office shows an empty tab. Model:
-  the core's `site_messages.properties`. A site that inserts keys of such a plugin declares them in the plugin's
-  bundle override (`site_check.py`, SI90).
+  `site_property.<group>.group.title=<heading>` in its default bundle: without a group the back office shows the property
+  under "Other properties", without a title the block has an empty heading. Model: the core's
+  `site_messages.properties`. A site that inserts keys of such a plugin declares them in the plugin's bundle override.
 
 ## i18n bundles
 

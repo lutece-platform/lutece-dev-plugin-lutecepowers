@@ -428,41 +428,6 @@ expect("SI89 fails a theme install inserting a datastore key the core install in
 expect("SI89 leaves a key deleted first, an upsert and a key of the theme's own", "portal.b" not in out and "portal.c" not in out and "theme.t.own" not in out, out)
 
 
-def constants_class(*texts):
-    """A class file whose constant pool holds only the given CONSTANT_Utf8 entries, the string constants of a class."""
-    import struct
-    pool = b"".join(b"\x01" + struct.pack(">H", len(t)) + t.encode() for t in texts)
-    return b"\xca\xfe\xba\xbe" + struct.pack(">HHH", 0, 52, len(texts) + 1) + pool
-
-
-RES = "fr/paris/lutece/plugins/sitelabels/resources/"
-sl = war("site-labels", extra={
-    "WEB-INF/classes/sql/plugins/demo/plugin/init_db_demo.sql":
-        "DELETE FROM core_datastore WHERE entity_key LIKE 'sitelabels.site_property.%';\n"
-        "INSERT INTO core_datastore (entity_key, entity_value) VALUES ('sitelabels.site_property.shown', 'a;b &nbsp; c'),\n"
-        "  ('sitelabels.site_property.hidden', 'x');\n"
-        "INSERT INTO core_datastore VALUES ('sitelabels.site_property.list.select.options', 'a|b');\n"
-        "INSERT INTO core_datastore VALUES ('other.site_property.free', 'y');\n",
-    "WEB-INF/classes/sql/plugins/demo/plugin/example_init_db_demo.sql":
-        "INSERT INTO core_datastore VALUES ('sitelabels.site_property.sample', 'never run');\n",
-    "WEB-INF/conf/override/" + RES + "sitelabels_messages.properties":
-        "site_property.shown=Shown\nsite_property.shown.group=home\nsite_property.shown.order=1\n"})
-jar(sl / "WEB-INF/lib/plugin-sitelabels-3.0.1.jar", {
-    "fr/paris/lutece/plugins/sitelabels/service/LabelService.class": constants_class("sitelabels.site_property."),
-    RES + "sitelabels_messages.properties": "site_property.mylabel.group=mylabelgroup\nsite_property.mylabelgroup.group.title=Sample\n"})
-write(sl / "WEB-INF/plugins/sitelabels.xml", "<plug-in><name>sitelabels</name><version>3.0.1</version></plug-in>")
-rc, out = run("check", site("site-labels-site"), "--war", sl)
-expect("SI90 warns about a site label a script inserts without site_property.<key>.group in any file of the bundle",
-       "WARN [SI90] sitelabels.site_property.hidden: inserted by WEB-INF/classes/sql/plugins/demo/plugin/init_db_demo.sql" in out, out)
-expect("SI90 leaves a key the override groups, a technical options key, an example script and a prefix no class names",
-       "site_property.shown:" not in out and "list.select.options" not in out and ".sample" not in out and "other.site_property" not in out, out)
-expect("SI90 names the groups without a heading", "INFO [SI90] sitelabels groups without site_property.<group>.group.title: home;" in out, out)
-write(sl / ("WEB-INF/conf/override/" + RES + "sitelabels_messages_fr.properties"),
-      "site_property.hidden=Cach\\u00e9\nsite_property.hidden.group=home\nsite_property.home.group.title=Accueil\n")
-rc, out = run("check", site("site-labels-site-2"), "--war", sl)
-expect("SI90 says nothing once a language file of the override groups the key and titles its group", "[SI90]" not in out, out)
-
-
 tool = runpy.run_path(TOOL)
 site_parent, bom_version = tool["latest_lutece"]("release", "fr.paris.lutece.tools:lutece-site-pom"), tool["latest_lutece"]("bom", "fr.paris.lutece.starters:lutece-bom")
 maven = ROOT / "maven-site"
