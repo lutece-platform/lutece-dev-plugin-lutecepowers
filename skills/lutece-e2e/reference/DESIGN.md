@@ -112,7 +112,8 @@ What the scripts enforce, and no change may loosen:
     security key switched off in `conf/override` and not named in `E2E_ALLOW_SECURITY_OFF`), 5 server errors,
     6 smoke, 7 review, 8 suite skipped, 9 an action of the artefact proven by no scenario, 10 lutece-core below the
     supported Lutece 8 level, 11 the database upgrade of `upgrade` failed (the v7 preparation or the takeover),
-    12 not enough free memory to raise the bench.
+    12 not enough free memory to raise the bench, 13 a macro test of lutece-e2e red with the change and green on its
+    base (`lpe2e macro`).
 19. **A bench is raised only on a machine that can hold it**: `up` and `upgrade` compare `MemAvailable` with
     `E2E_MIN_MEM_MB` (6144 with `E2E_SEARCH`, 3072 otherwise: a small plugin's bench with Solr and Elasticsearch
     peaks at 4.7 GB, the application's JVM grows with the site), wait `E2E_MEM_WAIT` seconds (120) for it, then

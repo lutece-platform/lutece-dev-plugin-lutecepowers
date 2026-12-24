@@ -43,6 +43,7 @@ bash tests/hooks/test-session-start.sh
 bash tests/hooks/test-migration-gate.sh
 bash tests/hooks/test-verify-edit.sh
 bash tests/hooks/test-sync-references.sh
+bash tests/hooks/test-macro-notice.sh
 bash tests/scripts/test-i18n-unused.sh
 bash tests/scripts/test-template-rules.sh
 bash tests/scripts/test-render-template.sh
@@ -98,6 +99,7 @@ bash tests/scripts/test-e2e-site-cache.sh
 bash tests/scripts/test-e2e-src-digest.sh
 bash tests/scripts/test-run-all-down.sh
 bash tests/scripts/test-ci-maven-retry.sh
+bash tests/scripts/test-macro-impact.sh
 claude plugin validate .
 ```
 

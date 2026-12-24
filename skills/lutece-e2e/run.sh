@@ -24,6 +24,9 @@
 #                      again and restarts the JVM; then the tests the change can break (a changed scenario file: its
 #                      scenarios), then every suite. It holds the bench only while those tests run: lpe2e test works
 #                      beside it. Ctrl-C to stop
+#   lpe2e macro        the macro tests of lutece-e2e the change of the project can break (tools/macro-impact.py), played
+#                      on the running bench; the red ones played again on the base, each red sorted: already red on
+#                      the base, or red with the change only (exit 13); artifacts/macro/summary.md
 #   lpe2e selftest     proof that watch misses no bug on a running bench: a template bug then a Java bug injected
 #                      through watch's path right after a render, each red, reverted, green; sources restored
 #   lpe2e down         remove the bench's containers and database (the shared server stays)
@@ -40,7 +43,8 @@
 # errors, 6 smoke test, 7 visual review missing, 8 a suite with something to prove was entirely skipped,
 # 9 an action of the artefact proven by no scenario (COVERAGE=skip to iterate), 10 the artefact resolves a lutece-core
 # below the Lutece 8 level lutecepowers supports (tools/v8-floor.conf), 11 the database takeover of lpe2e upgrade failed,
-# 12 not enough free memory to raise the bench; otherwise pytest's code (1 = a red test).
+# 12 not enough free memory to raise the bench, 13 a macro test of lutece-e2e red with the change and green on its base
+# (lpe2e macro); otherwise pytest's code (1 = a red test).
 set -euo pipefail
 BENCH=$(cd "$(dirname "$0")" && pwd)
 . "$BENCH/tools/python.sh"
@@ -415,6 +419,8 @@ case "${1:-all}" in
   key)       python3 "$BENCH/tools/source-key.py" "$E2E_SRC" "$BENCH" ;;
   watch)     "${SERVER[@]}" watch ;;
   selftest)  "${SERVER[@]}" selftest ;;
+  macro)     if needs_build; then cmd_build; cmd_up; fi
+             python3 "$BENCH/server/macro.py" ;;
   py)        shift; runner "$@" ;;
   sh)        docker exec -it "$APP" sh ;;
   all)
